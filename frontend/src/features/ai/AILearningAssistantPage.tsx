@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Lightbulb,
+  Lock,
 } from 'lucide-react';
 
 export const AILearningAssistantPage: React.FC = () => {
@@ -49,9 +50,12 @@ export const AILearningAssistantPage: React.FC = () => {
     }
   };
 
+  const selectedCourse = courses.find((c) => c.course_id === selectedCourseId) || courses[0];
+  const isTrialAccount = selectedCourse?.access_type === 'TRIAL';
+
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!question.trim() || loading) return;
+    if (isTrialAccount || !question.trim() || loading) return;
 
     const targetCourseId = selectedCourseId || (courses.length > 0 ? courses[0].course_id : undefined);
 
@@ -139,8 +143,30 @@ export const AILearningAssistantPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Free Trial Lock Notice */}
+      {isTrialAccount && (
+        <div className="bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-700 text-white rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+          <div className="flex items-start space-x-3">
+            <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center flex-shrink-0">
+              <Lock className="w-5 h-5 text-amber-300" />
+            </div>
+            <div>
+              <div className="text-xs sm:text-sm font-extrabold">
+                Free Trial Preview — AI Learning Assistant is Read-Only
+              </div>
+              <p className="text-xs text-indigo-100 mt-0.5">
+                You can view the AI Learning Assistant here, but asking questions is disabled on Free Trial accounts. Please enroll in the full course to unlock unlimited AI tutoring.
+              </p>
+            </div>
+          </div>
+          <span className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-amber-400 text-slate-950 self-start sm:self-center whitespace-nowrap shadow-sm">
+            Enroll to Unlock
+          </span>
+        </div>
+      )}
+
       {/* Main Chat Container */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm flex flex-col h-[650px] overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm flex flex-col h-[520px] sm:h-[650px] overflow-hidden">
         {/* Chat History View */}
         <div className="flex-1 p-6 overflow-y-auto space-y-4">
           {chatHistory.length === 0 ? (
@@ -162,8 +188,14 @@ export const AILearningAssistantPage: React.FC = () => {
                 ].map((prompt, i) => (
                   <button
                     key={i}
+                    type="button"
+                    disabled={isTrialAccount}
                     onClick={() => setQuestion(prompt)}
-                    className="p-2.5 rounded-xl border border-slate-200 hover:border-brand-300 bg-slate-50/50 hover:bg-white text-[11px] text-slate-700 transition-colors text-left"
+                    className={`p-2.5 rounded-xl border border-slate-200 text-[11px] text-slate-700 transition-colors text-left ${
+                      isTrialAccount
+                        ? 'bg-slate-100 opacity-60 cursor-not-allowed'
+                        : 'hover:border-brand-300 bg-slate-50/50 hover:bg-white'
+                    }`}
                   >
                     "{prompt}"
                   </button>
@@ -246,16 +278,30 @@ export const AILearningAssistantPage: React.FC = () => {
             <input
               type="text"
               value={question}
+              disabled={isTrialAccount}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Ask a technical doubt or request practice exercises..."
-              className="flex-1 text-xs px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none"
+              placeholder={
+                isTrialAccount
+                  ? 'AI Learning Assistant is disabled on Free Trial — Enroll to ask questions'
+                  : 'Ask a technical doubt or request practice exercises...'
+              }
+              className={`flex-1 text-xs px-4 py-3 border rounded-xl focus:outline-none ${
+                isTrialAccount
+                  ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                  : 'border-slate-300 focus:ring-2 focus:ring-brand-500'
+              }`}
             />
             <button
               type="submit"
-              disabled={loading || !question.trim()}
-              className="p-3 bg-brand-600 hover:bg-brand-700 text-white rounded-xl shadow-sm transition-colors disabled:opacity-50"
+              disabled={isTrialAccount || loading || !question.trim()}
+              title={isTrialAccount ? 'Disabled on Free Trial' : 'Send question'}
+              className={`p-3 rounded-xl shadow-sm transition-colors disabled:opacity-50 ${
+                isTrialAccount
+                  ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                  : 'bg-brand-600 hover:bg-brand-700 text-white'
+              }`}
             >
-              <Send className="w-4 h-4" />
+              {isTrialAccount ? <Lock className="w-4 h-4" /> : <Send className="w-4 h-4" />}
             </button>
           </form>
         </div>

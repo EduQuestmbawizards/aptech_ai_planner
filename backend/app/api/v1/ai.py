@@ -4,7 +4,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func
 from app.core.database import get_db
 from app.models.user import User, StudentProfile, UserRole
-from app.models.enrollment import Enrollment, EnrollmentStatus
+from app.models.course import Course
+from app.models.enrollment import Enrollment, EnrollmentStatus, AccessType
 from app.models.logs import AIUsageLog
 from app.schemas.ai import AITutorQuestionRequest, AITutorResponse, AIUsageMetricResponse
 from app.services.ai_tutor_service import AITutorService
@@ -53,6 +54,12 @@ def ask_ai_tutor(
         # Fallback to student's primary active enrollment if not specifically matched
         if not matched_enrollment:
             matched_enrollment = active_enrollments[0]
+
+        if getattr(matched_enrollment, "access_type", AccessType.FULL.value) == AccessType.TRIAL.value:
+            raise HTTPException(
+                status_code=403,
+                detail="AI Learning Assistant is disabled on Free Trial accounts. Please enroll in the full course to ask questions."
+            )
 
         target_course_id = matched_enrollment.course_id
     else:

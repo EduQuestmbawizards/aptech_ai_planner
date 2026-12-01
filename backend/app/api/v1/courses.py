@@ -1,12 +1,14 @@
+import math
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Body
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.models.course import Course, CourseModule, CourseTopic
-from app.models.user import User
+from app.models.enrollment import Enrollment, EnrollmentStatus, AccessType
+from app.models.user import User, StudentProfile, UserRole
 from app.schemas.course import CourseResponse, CourseDetailResponse, CourseCreateRequest
 from app.services.course_service import CourseService
-from app.api.deps import require_admin, get_current_user
+from app.api.deps import require_admin, get_current_user, get_optional_current_user
 
 router = APIRouter(prefix="/courses", tags=["Courses"])
 
@@ -65,42 +67,87 @@ def get_course(id: str, db: Session = Depends(get_db)):
     )
 
 @router.get("/{id}/syllabus")
-def get_course_syllabus(id: str, db: Session = Depends(get_db)):
+def get_course_syllabus(
+    id: str,
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db)
+):
     c = db.query(Course).filter(Course.id == id).first()
     if not c:
         raise HTTPException(status_code=404, detail="Course not found.")
 
+    # Check if logged-in student is on a TRIAL enrollment for this course
+    is_trial = False
+    if current_user and current_user.role == UserRole.STUDENT.value:
+        student = db.query(StudentProfile).filter(StudentProfile.user_id == current_user.id).first()
+        if student:
+            enrs = (
+                db.query(Enrollment)
+                .filter(
+                    Enrollment.student_id == student.id,
+                    Enrollment.course_id == c.id,
+                    Enrollment.status == EnrollmentStatus.ACTIVE.value,
+                )
+                .all()
+            )
+            if enrs:
+                has_full = any(getattr(e, "access_type", AccessType.FULL.value) == AccessType.FULL.value for e in enrs)
+                if not has_full:
+                    is_trial = True
+
+    sorted_modules = sorted(c.modules, key=lambda mod: mod.order_index)
+    total_topics = sum(len(m.topics) for m in sorted_modules)
+    unlocked_limit = max(1, math.ceil(total_topics * 0.20)) if is_trial and total_topics > 0 else total_topics
+
+    topic_counter = 0
     modules_data = []
-    for m in sorted(c.modules, key=lambda mod: mod.order_index):
+    for m in sorted_modules:
         topics_data = []
         for t in sorted(m.topics, key=lambda top: top.order_index):
-            res_data = [
-                {
-                    "id": r.id,
-                    "title": r.title,
-                    "resource_type": r.resource_type,
-                    "url": r.url,
-                    "description": r.description
-                }
-                for r in t.resources
-            ]
-            topics_data.append({
-                "id": t.id,
-                "topic_code": t.topic_code,
-                "title": t.title,
-                "description": t.description,
-                "estimated_hours": t.estimated_hours,
-                "difficulty": t.difficulty,
-                "order_index": t.order_index,
-                "subtopics": t.subtopics or [],
-                "resources": res_data
-            })
+            is_locked = is_trial and topic_counter >= unlocked_limit
+            topic_counter += 1
+            if is_locked:
+                topics_data.append({
+                    "id": t.id,
+                    "topic_code": "LOCKED",
+                    "title": "Protected Syllabus Topic — Enroll to Unlock",
+                    "description": None,
+                    "estimated_hours": t.estimated_hours,
+                    "difficulty": t.difficulty,
+                    "order_index": t.order_index,
+                    "subtopics": [],
+                    "resources": [],
+                    "is_locked": True,
+                })
+            else:
+                res_data = [
+                    {
+                        "id": r.id,
+                        "title": r.title,
+                        "resource_type": r.resource_type,
+                        "url": r.url,
+                        "description": r.description
+                    }
+                    for r in t.resources
+                ]
+                topics_data.append({
+                    "id": t.id,
+                    "topic_code": t.topic_code,
+                    "title": t.title,
+                    "description": t.description,
+                    "estimated_hours": t.estimated_hours,
+                    "difficulty": t.difficulty,
+                    "order_index": t.order_index,
+                    "subtopics": t.subtopics or [],
+                    "resources": res_data,
+                    "is_locked": False,
+                })
 
         modules_data.append({
             "id": m.id,
             "module_code": m.module_code,
             "title": m.title,
-            "description": m.description,
+            "description": m.description if not (is_trial and all(td["is_locked"] for td in topics_data)) else None,
             "order_index": m.order_index,
             "estimated_hours": m.estimated_hours,
             "topics": topics_data
@@ -115,6 +162,9 @@ def get_course_syllabus(id: str, db: Session = Depends(get_db)):
         "official_duration_unit": c.official_duration_unit,
         "total_learning_hours": c.total_learning_hours,
         "syllabus_version": c.syllabus_version,
+        "access_type": AccessType.TRIAL.value if is_trial else AccessType.FULL.value,
+        "unlocked_topics_count": unlocked_limit,
+        "total_topics_count": total_topics,
         "modules": modules_data
     }
 

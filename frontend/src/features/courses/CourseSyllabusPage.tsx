@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Clock,
   Layers,
+  Lock,
 } from 'lucide-react';
 
 export const CourseSyllabusPage: React.FC = () => {
@@ -66,6 +67,7 @@ export const CourseSyllabusPage: React.FC = () => {
   }
 
   const currentCourse = enrolledCourses.find((c) => c.course_id === selectedCourseId);
+  const isTrial = currentCourse?.access_type === 'TRIAL' || syllabus?.access_type === 'TRIAL';
   const brandName = getCourseBrand(
     syllabus?.category || (currentCourse as any)?.category,
     syllabus?.name || currentCourse?.course_name,
@@ -103,6 +105,33 @@ export const CourseSyllabusPage: React.FC = () => {
 
       {syllabus && (
         <div className="space-y-4">
+          {/* Free Trial Preview Banner */}
+          {isTrial && (
+            <div className="bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-700 text-white rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+              <div className="flex items-start space-x-3">
+                <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center flex-shrink-0">
+                  <Lock className="w-5 h-5 text-amber-300" />
+                </div>
+                <div>
+                  <div className="text-xs sm:text-sm font-extrabold flex items-center gap-2">
+                    <span>
+                      Free Trial Preview — 20% Syllabus Unlocked
+                      {syllabus.unlocked_topics_count !== undefined && syllabus.total_topics_count !== undefined
+                        ? ` (${syllabus.unlocked_topics_count} of ${syllabus.total_topics_count} topics)`
+                        : ''}
+                    </span>
+                  </div>
+                  <p className="text-xs text-indigo-100 mt-0.5">
+                    You are previewing the first 20% of the official syllabus. Remaining 80% topics and resources are locked until full enrollment.
+                  </p>
+                </div>
+              </div>
+              <span className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-amber-400 text-slate-950 self-start sm:self-center whitespace-nowrap shadow-sm">
+                Enroll to Unlock 100%
+              </span>
+            </div>
+          )}
+
           {/* Syllabus Meta Header */}
           <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -156,58 +185,84 @@ export const CourseSyllabusPage: React.FC = () => {
 
                 {expandedModules[module.id] && (
                   <div className="p-4 sm:p-5 divide-y divide-slate-100 space-y-4">
-                    {module.topics.map((topic, tIdx) => (
-                      <div key={topic.id} className="pt-4 first:pt-0">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                          <div className="font-bold text-xs text-slate-900">
-                            {tIdx + 1}. {topic.title}
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold">
-                              {topic.difficulty}
-                            </span>
-                            <span className="text-xs font-semibold text-slate-700 bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
-                              {topic.estimated_hours} hrs
-                            </span>
+                    {module.topics.map((topic, tIdx) =>
+                      topic.is_locked ? (
+                        <div key={topic.id} className="pt-4 first:pt-0 select-none">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/90 p-3.5 rounded-xl border border-slate-200/80">
+                            <div className="flex items-center gap-2.5">
+                              <span className="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center flex-shrink-0">
+                                <Lock className="w-3.5 h-3.5" />
+                              </span>
+                              <div>
+                                <div className="font-bold text-xs text-slate-400 blur-[3px] pointer-events-none">
+                                  {tIdx + 1}. Protected Syllabus Topic Content — Enroll to View
+                                </div>
+                                <div className="text-[11px] font-bold text-indigo-700 mt-0.5 flex items-center gap-1">
+                                  <Lock className="w-3 h-3" />
+                                  Enroll in full course to unlock remaining 80% syllabus topics
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">
+                                Trial Locked
+                              </span>
+                            </div>
                           </div>
                         </div>
-
-                        {topic.description && (
-                          <p className="text-xs text-slate-500 mt-1.5">{topic.description}</p>
-                        )}
-
-                        {topic.subtopics && topic.subtopics.length > 0 && (
-                          <div className="mt-2.5 flex flex-wrap gap-1.5">
-                            {topic.subtopics.map((st, i) => (
-                              <span
-                                key={i}
-                                className="text-[10px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-700"
-                              >
-                                {st}
+                      ) : (
+                        <div key={topic.id} className="pt-4 first:pt-0">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div className="font-bold text-xs text-slate-900">
+                              {tIdx + 1}. {topic.title}
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold">
+                                {topic.difficulty}
                               </span>
-                            ))}
+                              <span className="text-xs font-semibold text-slate-700 bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
+                                {topic.estimated_hours} hrs
+                              </span>
+                            </div>
                           </div>
-                        )}
 
-                        {topic.resources && topic.resources.length > 0 && (
-                          <div className="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap gap-2">
-                            {topic.resources.map((res, rIdx) => (
-                              <a
-                                key={rIdx}
-                                href={res.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 text-[11px] font-medium transition-colors"
-                              >
-                                <FileText className="w-3 h-3 mr-1" />
-                                {res.title}
-                                <ExternalLink className="w-2.5 h-2.5 ml-1 opacity-70" />
-                              </a>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ))}
+                          {topic.description && (
+                            <p className="text-xs text-slate-500 mt-1.5">{topic.description}</p>
+                          )}
+
+                          {topic.subtopics && topic.subtopics.length > 0 && (
+                            <div className="mt-2.5 flex flex-wrap gap-1.5">
+                              {topic.subtopics.map((st, i) => (
+                                <span
+                                  key={i}
+                                  className="text-[10px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-700"
+                                >
+                                  {st}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+
+                          {topic.resources && topic.resources.length > 0 && (
+                            <div className="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap gap-2">
+                              {topic.resources.map((res, rIdx) => (
+                                <a
+                                  key={rIdx}
+                                  href={res.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 text-[11px] font-medium transition-colors"
+                                >
+                                  <FileText className="w-3 h-3 mr-1" />
+                                  {res.title}
+                                  <ExternalLink className="w-2.5 h-2.5 ml-1 opacity-70" />
+                                </a>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    )}
                   </div>
                 )}
               </div>

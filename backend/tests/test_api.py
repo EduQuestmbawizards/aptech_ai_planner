@@ -298,6 +298,23 @@ def test_free_trial_20_percent_and_admin_upgrade():
     csv_res = client.get(f"/api/plans/{plan_id}/export", headers=headers)
     assert csv_res.status_code == 403
 
+    # Syllabus is 20% unlocked and 80% locked for TRIAL
+    syl_res = client.get(f"/api/courses/{my_enr['course_id']}/syllabus", headers=headers)
+    assert syl_res.status_code == 200
+    syl_data = syl_res.json()
+    assert syl_data["access_type"] == "TRIAL"
+    all_syl_topics = [t for m in syl_data["modules"] for t in m["topics"]]
+    if len(all_syl_topics) > 1:
+        assert any(t["is_locked"] for t in all_syl_topics)
+        assert any(not t["is_locked"] for t in all_syl_topics)
+
+    # AI Tutor is blocked (403) for TRIAL
+    ai_res = client.post("/api/ai/tutor", headers=headers, json={
+        "course_id": my_enr["course_id"],
+        "question": "Explain unit 1",
+    })
+    assert ai_res.status_code == 403
+
     # 5. Admin upgrades Trial student to FULL access
     client.cookies.clear()
     adm_login = client.post("/api/auth/login", json={

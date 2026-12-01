@@ -165,6 +165,7 @@ export interface CourseTopic {
   order_index: number;
   subtopics: string[];
   resources: CourseResource[];
+  is_locked?: boolean;
 }
 
 export interface CourseModule {
@@ -204,6 +205,9 @@ export interface CourseSyllabus {
   official_duration_unit: string;
   total_learning_hours: number;
   syllabus_version: string;
+  access_type?: AccessType;
+  unlocked_topics_count?: number;
+  total_topics_count?: number;
   modules: CourseModule[];
 }
 

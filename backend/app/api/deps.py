@@ -52,6 +52,25 @@ def get_current_user(
 
     return user
 
+def get_optional_current_user(
+    request: Request,
+    token: Optional[str] = Depends(oauth2_scheme),
+    db: Session = Depends(get_db)
+) -> Optional[User]:
+    raw_token = token or request.cookies.get("access_token")
+    if not raw_token:
+        return None
+    payload = decode_access_token(raw_token)
+    if not payload:
+        return None
+    user_id = payload.get("sub")
+    if not user_id:
+        return None
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user or not user.is_active or user.is_suspended:
+        return None
+    return user
+
 def require_admin(current_user: User = Depends(get_current_user)) -> User:
     if current_user.role not in (UserRole.ADMIN.value, UserRole.SUPER_ADMIN.value):
         raise HTTPException(
