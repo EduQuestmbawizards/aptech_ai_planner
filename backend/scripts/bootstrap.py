@@ -19,10 +19,12 @@ def bootstrap():
     print("APTECH AI PLANNER — SYSTEM BOOTSTRAP")
     print("=" * 60)
 
-    # 1. Create tables
+    # 1. Create tables & apply column migrations
     print("-> Creating database tables...")
     Base.metadata.create_all(bind=engine)
-    print("   Tables verified.")
+    from app.main import _ensure_all_schema_columns
+    _ensure_all_schema_columns()
+    print("   Tables and columns verified.")
 
     db = SessionLocal()
     try:
