@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { api } from '../../services/api';
 import { StudyTask } from '../../types';
 import { useStudyTimer } from '../../context/StudyTimerContext';
+import { getTaskParentBadge } from '../../utils/courseHelper';
 import {
   ListTodo,
   CheckCircle2,
@@ -184,11 +185,19 @@ export const DailyTasksPage: React.FC = () => {
                     </div>
 
                     <h2
-                      className={`text-sm font-bold ${
+                      className={`text-sm font-bold flex items-center flex-wrap gap-1.5 ${
                         isCompleted ? 'line-through text-slate-500' : 'text-slate-900'
                       }`}
                     >
-                      {task.title}
+                      <span>{task.title}</span>
+                      {(() => {
+                        const badge = getTaskParentBadge(task);
+                        return badge ? (
+                          <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded border ${badge.colorClass}`}>
+                            ({badge.label})
+                          </span>
+                        ) : null;
+                      })()}
                     </h2>
                     <p className="text-xs text-slate-500">{task.description}</p>
 

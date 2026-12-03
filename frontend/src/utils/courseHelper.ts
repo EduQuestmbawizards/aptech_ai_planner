@@ -234,6 +234,7 @@ export const getCourseBrand = (
     text.includes('sat') ||
     text.includes('act') ||
     text.includes('ucat') ||
+    text.includes('mcat') ||
     text.includes('micro') ||
     text.includes('macro') ||
     text.includes('economic') ||
@@ -242,5 +243,103 @@ export const getCourseBrand = (
     return 'EduQuest';
   }
   return 'Aptech';
+};
+
+/**
+ * Utility to identify which official AAMC MCAT module a study task belongs to:
+ * Chem & Phys Foundations (MCAT-CP), CARS (MCAT-CARS),
+ * Bio & Biochem Foundations (MCAT-BB), or Psych & Soc Foundations (MCAT-PS).
+ */
+export const getMcatModuleLabel = (task: {
+  title: string;
+  topic_code?: string;
+  description?: string;
+}): string | null => {
+  const code = (task.topic_code || '').toUpperCase();
+  const text = `${task.title} ${task.description || ''}`.toLowerCase();
+
+  // 1. Direct match on topic_code prefix
+  if (code.startsWith('MCAT-CP') || code.includes('MCAT-CP')) return 'Chem & Phys Foundations';
+  if (code.startsWith('MCAT-CARS') || code.includes('MCAT-CARS')) return 'CARS';
+  if (code.startsWith('MCAT-BB') || code.includes('MCAT-BB')) return 'Bio & Biochem Foundations';
+  if (code.startsWith('MCAT-PS') || code.includes('MCAT-PS')) return 'Psych & Soc Foundations';
+
+  // 2. Keyword detection fallback for split/practice/revision tasks
+  if (
+    text.includes('chemical & physical') ||
+    text.includes('general & organic chemistry') ||
+    text.includes('organic chemistry') ||
+    text.includes('electrochemistry') ||
+    text.includes('stereochemistry') ||
+    text.includes('carbonyl') ||
+    text.includes('physics for living systems') ||
+    text.includes('fluid dynamics') ||
+    text.includes('kinematics') ||
+    text.includes('circuits & optics')
+  ) {
+    return 'Chem & Phys Foundations';
+  }
+
+  if (
+    text.includes('cars passage') ||
+    text.includes('critical analysis and reasoning') ||
+    text.includes('foundations of comprehension') ||
+    text.includes('reasoning beyond text') ||
+    text.includes('9-passage timed pacing')
+  ) {
+    return 'CARS';
+  }
+
+  if (
+    text.includes('biological & biochemical') ||
+    text.includes('amino acids & enzymes') ||
+    text.includes('michaelis-menten') ||
+    text.includes('krebs cycle') ||
+    text.includes('oxidative phosphorylation') ||
+    text.includes('molecular cell biology') ||
+    text.includes('central dogma') ||
+    text.includes('human organ systems')
+  ) {
+    return 'Bio & Biochem Foundations';
+  }
+
+  if (
+    text.includes('psychological, social') ||
+    text.includes('neurobiology, learning') ||
+    text.includes('operant conditioning') ||
+    text.includes('sociology, social structure') ||
+    text.includes('sociological theories') ||
+    text.includes('experimental research design')
+  ) {
+    return 'Psych & Soc Foundations';
+  }
+
+  return null;
+};
+
+const PARENT_BADGE_COLORS: Record<string, string> = {
+  Microeconomics: 'bg-amber-100 text-amber-900 border-amber-300',
+  Macroeconomics: 'bg-indigo-100 text-indigo-900 border-indigo-300',
+  'Exam Prep': 'bg-slate-100 text-slate-800 border-slate-300',
+  'Chem & Phys Foundations': 'bg-cyan-100 text-cyan-900 border-cyan-300',
+  CARS: 'bg-purple-100 text-purple-900 border-purple-300',
+  'Bio & Biochem Foundations': 'bg-emerald-100 text-emerald-900 border-emerald-300',
+  'Psych & Soc Foundations': 'bg-rose-100 text-rose-900 border-rose-300',
+};
+
+/**
+ * Unified parent-module / track badge for AP Economics and MCAT tasks.
+ */
+export const getTaskParentBadge = (task: {
+  title: string;
+  topic_code?: string;
+  description?: string;
+}): { label: string; colorClass: string } | null => {
+  const label = getMcatModuleLabel(task) || getEconomicsTrackLabel(task);
+  if (!label) return null;
+  return {
+    label,
+    colorClass: PARENT_BADGE_COLORS[label] || 'bg-slate-100 text-slate-800 border-slate-300',
+  };
 };
 
