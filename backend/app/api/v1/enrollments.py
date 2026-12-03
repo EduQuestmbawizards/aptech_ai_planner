@@ -9,7 +9,7 @@ from app.models.enrollment import Enrollment, EnrollmentStatus
 from app.models.logs import AuditLog
 from app.schemas.enrollment import EnrollmentCreateRequest, EnrollmentStatusUpdateRequest, EnrollmentResponse
 from app.services.invoice_service import InvoiceService
-from app.api.deps import require_admin, require_student, get_current_user
+from app.api.deps import require_admin, require_student, get_current_user, get_scoped_student_ids, verify_admin_student_access
 
 router = APIRouter(prefix="/enrollments", tags=["Enrollments"])
 
@@ -17,9 +17,13 @@ router = APIRouter(prefix="/enrollments", tags=["Enrollments"])
 def list_all_enrollments(
     status_filter: Optional[str] = None,
     course_id: Optional[str] = None,
+    admin_user: User = Depends(require_admin),
     db: Session = Depends(get_db)
 ):
+    scoped_ids = get_scoped_student_ids(admin_user)
     query = db.query(Enrollment).join(StudentProfile, Enrollment.student_id == StudentProfile.id).join(User, StudentProfile.user_id == User.id).join(Course, Enrollment.course_id == Course.id)
+    if scoped_ids is not None:
+        query = query.filter(Enrollment.student_id.in_(scoped_ids))
 
     if status_filter:
         query = query.filter(Enrollment.status == status_filter)

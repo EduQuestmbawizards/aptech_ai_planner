@@ -20,7 +20,7 @@ from app.schemas.attendance import (
     AttendanceSummary,
     StudentAttendanceStatsResponse
 )
-from app.api.deps import require_admin, require_student, get_current_user
+from app.api.deps import require_admin, require_student, get_current_user, get_scoped_student_ids, verify_admin_student_access
 
 logger = logging.getLogger("aptech_planner")
 
@@ -370,15 +370,19 @@ def get_students_attendance_overview(
     search: Optional[str] = None,
     target_date: Optional[date] = None,
     course_id: Optional[str] = None,
+    admin_user: User = Depends(require_admin),
     db: Session = Depends(get_db)
 ):
     att_date = target_date or date.today()
+    scoped_ids = get_scoped_student_ids(admin_user)
 
     query = (
         db.query(StudentProfile)
         .join(User, StudentProfile.user_id == User.id)
         .filter(User.role == UserRole.STUDENT.value)
     )
+    if scoped_ids is not None:
+        query = query.filter(StudentProfile.id.in_(scoped_ids))
 
     if search:
         search_fmt = f"%{search.strip()}%"

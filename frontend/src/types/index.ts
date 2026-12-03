@@ -7,6 +7,7 @@ export interface AdminUser {
   role: Role | string;
   is_active: boolean;
   is_suspended: boolean;
+  assigned_student_ids?: string[] | null;
   created_at: string;
 }
 

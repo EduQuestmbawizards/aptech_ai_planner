@@ -21,6 +21,7 @@ class User(Base):
     role = Column(String(32), default=UserRole.STUDENT.value, nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
     is_suspended = Column(Boolean, default=False, nullable=False)
+    assigned_student_ids = Column(JSON, nullable=True)  # Optional list of StudentProfile.id for scoped ADMINs
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 

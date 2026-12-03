@@ -78,6 +78,10 @@ class AdminCreateRequest(BaseModel):
     full_name: str
     email: EmailStr
     password: str
+    assigned_student_ids: Optional[List[str]] = None
+
+class AdminAssignedStudentsRequest(BaseModel):
+    assigned_student_ids: Optional[List[str]] = None
 
 class AdminUserResponse(BaseModel):
     id: str
@@ -86,6 +90,7 @@ class AdminUserResponse(BaseModel):
     role: str
     is_active: bool
     is_suspended: bool
+    assigned_student_ids: Optional[List[str]] = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

@@ -173,7 +173,13 @@ class ChatService:
     @staticmethod
     def list_students_for_admin(db: Session, admin_id: str, search: Optional[str] = None) -> List[Dict[str, Any]]:
         """List all students for the admin with their conversation status, last message, and unread badges."""
+        from app.api.deps import get_scoped_student_ids
+        admin_user = db.query(User).filter(User.id == admin_id).first()
+        scoped_ids = get_scoped_student_ids(admin_user) if admin_user else None
+
         query = db.query(User).filter(User.role == UserRole.STUDENT.value, User.is_active == True)
+        if scoped_ids is not None:
+            query = query.join(StudentProfile, StudentProfile.user_id == User.id).filter(StudentProfile.id.in_(scoped_ids))
 
         if search and search.strip():
             s = f"%{search.strip()}%"

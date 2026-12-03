@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import decode_access_token
-from app.api.deps import get_current_user, require_admin
+from app.api.deps import get_current_user, require_admin, get_scoped_student_ids, verify_admin_student_access
 from app.models.user import User, StudentProfile, UserRole
 from app.models.profile_roadmap import ProfileRoadmapItem, RoadmapItemStatus, ProfileSessionAttendance
 from app.schemas.profile_roadmap import (
@@ -226,13 +226,15 @@ def list_students_with_roadmaps(
     """
     Admin lists all students with their profile roadmap summary.
     """
-    students = (
+    scoped_ids = get_scoped_student_ids(admin)
+    query = (
         db.query(StudentProfile)
         .join(User, StudentProfile.user_id == User.id)
         .filter(User.role == UserRole.STUDENT.value)
-        .order_by(User.full_name.asc())
-        .all()
     )
+    if scoped_ids is not None:
+        query = query.filter(StudentProfile.id.in_(scoped_ids))
+    students = query.order_by(User.full_name.asc()).all()
 
     summaries = []
     for s in students:

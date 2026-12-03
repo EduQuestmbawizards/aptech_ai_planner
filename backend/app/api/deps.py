@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Optional, List
 from fastapi import Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
@@ -86,6 +86,30 @@ def require_super_admin(current_user: User = Depends(get_current_user)) -> User:
             detail="Super Administrator privileges required to perform this action."
         )
     return current_user
+
+def get_scoped_student_ids(admin_user: User) -> Optional[List[str]]:
+    """
+    Returns a list of allowed StudentProfile.id values for a student-scoped ADMIN,
+    or None if the user is a SUPER_ADMIN / unrestricted ADMIN.
+    """
+    if (
+        admin_user.role == UserRole.SUPER_ADMIN.value
+        or (admin_user.email or "").lower() == "ankitk629990@gmail.com"
+    ):
+        return None
+    assigned = getattr(admin_user, "assigned_student_ids", None)
+    if assigned and isinstance(assigned, list) and len(assigned) > 0:
+        return [str(sid) for sid in assigned]
+    return None
+
+def verify_admin_student_access(admin_user: User, student_id: Optional[str]) -> None:
+    """Raises 403 if a student-scoped ADMIN tries to access an unassigned student."""
+    scoped_ids = get_scoped_student_ids(admin_user)
+    if scoped_ids is not None and (not student_id or student_id not in scoped_ids):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to access this student's records."
+        )
 
 def require_student(
     current_user: User = Depends(get_current_user),

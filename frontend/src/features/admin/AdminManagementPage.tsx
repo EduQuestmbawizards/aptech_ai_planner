@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { AdminUser } from '../../types';
+import { AdminUser, StudentDetail } from '../../types';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -20,13 +20,131 @@ import {
   Lock,
   Mail,
   User,
-  Power
+  Power,
+  Users
 } from 'lucide-react';
+
+interface StudentScopePickerProps {
+  students: StudentDetail[];
+  scopeMode: 'ALL' | 'SPECIFIC';
+  onScopeModeChange: (mode: 'ALL' | 'SPECIFIC') => void;
+  selectedIds: string[];
+  onSelectedIdsChange: (ids: string[]) => void;
+}
+
+const StudentScopePicker: React.FC<StudentScopePickerProps> = ({
+  students,
+  scopeMode,
+  onScopeModeChange,
+  selectedIds,
+  onSelectedIdsChange,
+}) => {
+  const [studentSearch, setStudentSearch] = useState('');
+
+  const filtered = students.filter((s) => {
+    const q = studentSearch.toLowerCase();
+    return (
+      !q ||
+      s.full_name.toLowerCase().includes(q) ||
+      s.email.toLowerCase().includes(q) ||
+      s.aptech_student_id.toLowerCase().includes(q)
+    );
+  });
+
+  const toggleStudent = (id: string) => {
+    if (selectedIds.includes(id)) {
+      onSelectedIdsChange(selectedIds.filter((x) => x !== id));
+    } else {
+      onSelectedIdsChange([...selectedIds, id]);
+    }
+  };
+
+  return (
+    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
+      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+        Student Access Scope
+      </label>
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => onScopeModeChange('ALL')}
+          className={`py-2 px-3 rounded-lg text-xs font-bold border transition-colors ${
+            scopeMode === 'ALL'
+              ? 'bg-slate-900 text-amber-300 border-slate-900'
+              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+          }`}
+        >
+          All Students
+        </button>
+        <button
+          type="button"
+          onClick={() => onScopeModeChange('SPECIFIC')}
+          className={`py-2 px-3 rounded-lg text-xs font-bold border transition-colors ${
+            scopeMode === 'SPECIFIC'
+              ? 'bg-slate-900 text-amber-300 border-slate-900'
+              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+          }`}
+        >
+          Assigned Student(s) Only
+        </button>
+      </div>
+
+      {scopeMode === 'SPECIFIC' && (
+        <div className="space-y-2 pt-1">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+            <input
+              type="text"
+              value={studentSearch}
+              onChange={(e) => setStudentSearch(e.target.value)}
+              placeholder="Search student by name, ID, or email..."
+              className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
+            />
+          </div>
+          <div className="max-h-40 overflow-y-auto border border-slate-200 rounded-lg bg-white divide-y divide-slate-100">
+            {filtered.length === 0 ? (
+              <div className="p-3 text-center text-[11px] text-slate-400">No students found.</div>
+            ) : (
+              filtered.map((st) => {
+                const checked = selectedIds.includes(st.id);
+                return (
+                  <label
+                    key={st.id}
+                    className={`flex items-center gap-2.5 px-3 py-2 text-xs cursor-pointer hover:bg-amber-50/40 ${
+                      checked ? 'bg-amber-50/70' : ''
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleStudent(st.id)}
+                      className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold text-slate-900 truncate">{st.full_name}</div>
+                      <div className="text-[10px] text-slate-500 font-mono truncate">
+                        {st.aptech_student_id} • {st.email}
+                      </div>
+                    </div>
+                  </label>
+                );
+              })
+            )}
+          </div>
+          <div className="text-[11px] font-semibold text-amber-800">
+            {selectedIds.length} student(s) selected
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const AdminManagementPage: React.FC = () => {
   const navigate = useNavigate();
   const { user: currentUser } = useAuth();
   const [admins, setAdmins] = useState<AdminUser[]>([]);
+  const [students, setStudents] = useState<StudentDetail[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -37,9 +155,17 @@ export const AdminManagementPage: React.FC = () => {
   const [addName, setAddName] = useState('');
   const [addEmail, setAddEmail] = useState('');
   const [addPassword, setAddPassword] = useState('');
+  const [addScopeMode, setAddScopeMode] = useState<'ALL' | 'SPECIFIC'>('ALL');
+  const [addAssignedIds, setAddAssignedIds] = useState<string[]>([]);
   const [showPassword, setShowPassword] = useState(false);
   const [addLoading, setAddLoading] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
+
+  // Edit Assigned Students Modal State
+  const [assignTarget, setAssignTarget] = useState<AdminUser | null>(null);
+  const [assignScopeMode, setAssignScopeMode] = useState<'ALL' | 'SPECIFIC'>('ALL');
+  const [assignSelectedIds, setAssignSelectedIds] = useState<string[]>([]);
+  const [assignLoading, setAssignLoading] = useState(false);
 
   // Delete Confirmation Modal State
   const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
@@ -56,8 +182,12 @@ export const AdminManagementPage: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
-      const res = await api.get<AdminUser[]>('/admin/admins');
-      setAdmins(res.data);
+      const [admRes, stRes] = await Promise.all([
+        api.get<AdminUser[]>('/admin/admins'),
+        api.get<{ items: StudentDetail[] }>('/admin/students?limit=200').catch(() => ({ data: { items: [] } })),
+      ]);
+      setAdmins(admRes.data);
+      setStudents(stRes.data.items || []);
     } catch (err: any) {
       setError(err?.response?.data?.detail || 'Failed to load administrator accounts.');
     } finally {
@@ -89,13 +219,18 @@ export const AdminManagementPage: React.FC = () => {
       setAddError('Password must be at least 6 characters.');
       return;
     }
+    if (addScopeMode === 'SPECIFIC' && addAssignedIds.length === 0) {
+      setAddError('Please select at least one student for this administrator, or switch to All Students.');
+      return;
+    }
 
     try {
       setAddLoading(true);
       const res = await api.post('/admin/admins', {
         full_name: addName.trim(),
         email: addEmail.trim().toLowerCase(),
-        password: addPassword
+        password: addPassword,
+        assigned_student_ids: addScopeMode === 'SPECIFIC' ? addAssignedIds : null,
       });
 
       setSuccess(`Administrator account for '${res.data.full_name}' created successfully.`);
@@ -103,11 +238,42 @@ export const AdminManagementPage: React.FC = () => {
       setAddName('');
       setAddEmail('');
       setAddPassword('');
+      setAddScopeMode('ALL');
+      setAddAssignedIds([]);
       fetchAdmins();
     } catch (err: any) {
       setAddError(err?.response?.data?.detail || 'Failed to create administrator account.');
     } finally {
       setAddLoading(false);
+    }
+  };
+
+  const openAssignModal = (adm: AdminUser) => {
+    const existing = adm.assigned_student_ids || [];
+    setAssignTarget(adm);
+    setAssignScopeMode(existing.length > 0 ? 'SPECIFIC' : 'ALL');
+    setAssignSelectedIds(existing);
+  };
+
+  const handleSaveAssignedStudents = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!assignTarget) return;
+    if (assignScopeMode === 'SPECIFIC' && assignSelectedIds.length === 0) {
+      setError('Please select at least one student or choose All Students.');
+      return;
+    }
+    try {
+      setAssignLoading(true);
+      await api.patch(`/admin/admins/${assignTarget.id}/assigned-students`, {
+        assigned_student_ids: assignScopeMode === 'SPECIFIC' ? assignSelectedIds : null,
+      });
+      setSuccess(`Updated student access scope for '${assignTarget.full_name}'.`);
+      setAssignTarget(null);
+      fetchAdmins();
+    } catch (err: any) {
+      setError(err?.response?.data?.detail || 'Failed to update assigned students.');
+    } finally {
+      setAssignLoading(false);
     }
   };
 
@@ -329,6 +495,7 @@ export const AdminManagementPage: React.FC = () => {
                 <tr>
                   <th className="px-6 py-4">Administrator</th>
                   <th className="px-6 py-4">Role & Privilege</th>
+                  <th className="px-6 py-4">Assigned Students</th>
                   <th className="px-6 py-4">Status</th>
                   <th className="px-6 py-4">Created Date</th>
                   <th className="px-6 py-4 text-right">Actions</th>
@@ -386,6 +553,33 @@ export const AdminManagementPage: React.FC = () => {
                       </td>
 
                       <td className="px-6 py-4">
+                        {isSuper || !adm.assigned_student_ids || adm.assigned_student_ids.length === 0 ? (
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                            All Students
+                          </span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1">
+                            {adm.assigned_student_ids.slice(0, 2).map((sid) => {
+                              const st = students.find((x) => x.id === sid);
+                              return (
+                                <span
+                                  key={sid}
+                                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300"
+                                >
+                                  {st ? `${st.full_name} (${st.aptech_student_id})` : sid.slice(0, 8)}
+                                </span>
+                              );
+                            })}
+                            {adm.assigned_student_ids.length > 2 && (
+                              <span className="text-[11px] font-bold text-slate-500">
+                                +{adm.assigned_student_ids.length - 2} more
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="px-6 py-4">
                         {isSuper ? (
                           <span className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
@@ -437,31 +631,41 @@ export const AdminManagementPage: React.FC = () => {
                             <span>Protected</span>
                           </span>
                         ) : (
-                          <button
-                            onClick={() => {
-                              if (!isCurrentUserSuperAdmin) {
-                                setError('Only Super Administrator (Ankit) has authority to delete other administrators.');
-                                return;
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              onClick={() => openAssignModal(adm)}
+                              className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-amber-800 hover:bg-amber-50 border border-amber-200 transition-colors"
+                              title="Assign Students to this Admin"
+                            >
+                              <Users className="w-3.5 h-3.5" />
+                              <span>Students</span>
+                            </button>
+                            <button
+                              onClick={() => {
+                                if (!isCurrentUserSuperAdmin) {
+                                  setError('Only Super Administrator (Ankit) has authority to delete other administrators.');
+                                  return;
+                                }
+                                setDeleteTarget(adm);
+                              }}
+                              disabled={!isCurrentUserSuperAdmin || isSelf}
+                              className={`inline-flex items-center space-x-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
+                                isCurrentUserSuperAdmin && !isSelf
+                                  ? 'text-rose-600 hover:text-rose-700 hover:bg-rose-50'
+                                  : 'text-slate-300 cursor-not-allowed'
+                              }`}
+                              title={
+                                isSelf
+                                  ? 'Cannot delete self'
+                                  : isCurrentUserSuperAdmin
+                                  ? 'Delete administrator'
+                                  : 'Super Admin permission required to delete'
                               }
-                              setDeleteTarget(adm);
-                            }}
-                            disabled={!isCurrentUserSuperAdmin || isSelf}
-                            className={`inline-flex items-center space-x-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                              isCurrentUserSuperAdmin && !isSelf
-                                ? 'text-rose-600 hover:text-rose-700 hover:bg-rose-50'
-                                : 'text-slate-300 cursor-not-allowed'
-                            }`}
-                            title={
-                              isSelf
-                                ? 'Cannot delete self'
-                                : isCurrentUserSuperAdmin
-                                ? 'Delete administrator'
-                                : 'Super Admin permission required to delete'
-                            }
-                          >
-                            <Trash2 className="w-4 h-4" />
-                            <span>Delete</span>
-                          </button>
+                            >
+                              <Trash2 className="w-4 h-4" />
+                              <span>Delete</span>
+                            </button>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -476,7 +680,7 @@ export const AdminManagementPage: React.FC = () => {
       {/* Add Administrator Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-2xl overflow-hidden animate-in zoom-in-95">
+          <div className="bg-white w-full max-w-lg rounded-2xl border border-slate-200 shadow-2xl overflow-y-auto max-h-[92vh] animate-in zoom-in-95">
             <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
               <div className="flex items-center space-x-3">
                 <div className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center">
@@ -563,6 +767,14 @@ export const AdminManagementPage: React.FC = () => {
                 <p className="text-[11px] text-slate-400 mt-1">This will be their initial login password.</p>
               </div>
 
+              <StudentScopePicker
+                students={students}
+                scopeMode={addScopeMode}
+                onScopeModeChange={setAddScopeMode}
+                selectedIds={addAssignedIds}
+                onSelectedIdsChange={setAddAssignedIds}
+              />
+
               <div className="pt-3 flex items-center justify-end space-x-3">
                 <button
                   type="button"
@@ -627,6 +839,55 @@ export const AdminManagementPage: React.FC = () => {
                 <span>Confirm Delete</span>
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Assign Students Modal */}
+      {assignTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-black text-amber-300">Assign Students</h3>
+                <p className="text-[11px] text-slate-300">
+                  {assignTarget.full_name} ({assignTarget.email})
+                </p>
+              </div>
+              <button
+                onClick={() => setAssignTarget(null)}
+                className="text-slate-400 hover:text-white transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveAssignedStudents} className="p-6 space-y-4">
+              <StudentScopePicker
+                students={students}
+                scopeMode={assignScopeMode}
+                onScopeModeChange={setAssignScopeMode}
+                selectedIds={assignSelectedIds}
+                onSelectedIdsChange={setAssignSelectedIds}
+              />
+
+              <div className="flex items-center justify-end space-x-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setAssignTarget(null)}
+                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={assignLoading}
+                  className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold text-xs rounded-xl shadow-md disabled:opacity-50"
+                >
+                  {assignLoading ? 'Saving...' : 'Save Student Access'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

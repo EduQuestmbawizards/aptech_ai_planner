@@ -35,6 +35,7 @@ from app.schemas.admin import (
     StudentDetailResponse,
     AdminDashboardMetrics,
     AdminCreateRequest,
+    AdminAssignedStudentsRequest,
     AdminUserResponse,
     AdminStatusUpdateRequest
 )
@@ -42,7 +43,7 @@ from app.schemas.planner import AdminPlanReviewRequest, AdminPlanEditReviewReque
 from app.services.email_service import EmailService
 from app.services.scheduler_engine import SchedulerEngine
 from app.api.v1.planner import serialize_study_plan
-from app.api.deps import require_admin, require_super_admin
+from app.api.deps import require_admin, require_super_admin, get_scoped_student_ids, verify_admin_student_access
 
 router = APIRouter(prefix="/admin", tags=["Admin Management"], dependencies=[Depends(require_admin)])
 
@@ -76,34 +77,49 @@ def resolve_frontend_url(request: Optional[Request] = None) -> str:
     return "https://ai-planner.eduquest.org.in"
 
 @router.get("/dashboard", response_model=AdminDashboardMetrics)
-def get_admin_dashboard(db: Session = Depends(get_db)):
-    total_students = db.query(StudentProfile).count()
-    active_students = (
+def get_admin_dashboard(
+    admin_user: User = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    scoped_ids = get_scoped_student_ids(admin_user)
+
+    student_q = db.query(StudentProfile)
+    active_student_q = (
         db.query(StudentProfile)
         .join(User, StudentProfile.user_id == User.id)
         .filter(User.is_active == True, User.is_suspended == False)
-        .count()
     )
-    pending_approvals = db.query(Enrollment).filter(Enrollment.status == EnrollmentStatus.PENDING.value).count()
-    pending_plan_approvals = db.query(StudyPlan).filter(
+    enr_q = db.query(Enrollment).filter(Enrollment.status == EnrollmentStatus.PENDING.value)
+    plan_q = db.query(StudyPlan)
+    task_q = db.query(StudyTask)
+    susp_q = db.query(StudentProfile).join(User, StudentProfile.user_id == User.id).filter(User.role == UserRole.STUDENT.value, User.is_suspended == True)
+
+    if scoped_ids is not None:
+        student_q = student_q.filter(StudentProfile.id.in_(scoped_ids))
+        active_student_q = active_student_q.filter(StudentProfile.id.in_(scoped_ids))
+        enr_q = enr_q.filter(Enrollment.student_id.in_(scoped_ids))
+        plan_q = plan_q.filter(StudyPlan.student_id.in_(scoped_ids))
+        task_q = task_q.join(StudyPlan, StudyTask.study_plan_id == StudyPlan.id).filter(StudyPlan.student_id.in_(scoped_ids))
+        susp_q = susp_q.filter(StudentProfile.id.in_(scoped_ids))
+
+    total_students = student_q.count()
+    active_students = active_student_q.count()
+    pending_approvals = enr_q.count()
+    pending_plan_approvals = plan_q.filter(
         StudyPlan.is_active == True,
         or_(
             StudyPlan.approval_status == PlanApprovalStatus.PENDING_APPROVAL.value,
             StudyPlan.has_pending_edit == True,
         )
     ).count()
-    suspended_accounts = (
-        db.query(User)
-        .filter(User.role == UserRole.STUDENT.value, User.is_suspended == True)
-        .count()
-    )
+    suspended_accounts = susp_q.count()
     total_courses = db.query(Course).filter(Course.is_active == True).count()
-    active_plans = db.query(StudyPlan).filter(StudyPlan.is_active == True, StudyPlan.status == "IN_PROGRESS").count()
-    completed_plans = db.query(StudyPlan).filter(StudyPlan.status == "COMPLETED").count()
+    active_plans = plan_q.filter(StudyPlan.is_active == True, StudyPlan.status == "IN_PROGRESS").count()
+    completed_plans = plan_q.filter(StudyPlan.status == "COMPLETED").count()
 
     # Average student progress rate
-    total_tasks = db.query(StudyTask).count()
-    completed_tasks = db.query(StudyTask).filter(StudyTask.status == TaskStatus.COMPLETED.value).count()
+    total_tasks = task_q.count()
+    completed_tasks = task_q.filter(StudyTask.status == TaskStatus.COMPLETED.value).count()
     avg_completion = round((completed_tasks / total_tasks * 100), 1) if total_tasks > 0 else 0.0
 
     return AdminDashboardMetrics(
@@ -126,14 +142,18 @@ def list_students(
     status_filter: Optional[str] = None, # ACTIVE, SUSPENDED, PENDING
     skip: int = 0,
     limit: int = 50,
+    admin_user: User = Depends(require_admin),
     db: Session = Depends(get_db)
 ):
     try:
+        scoped_ids = get_scoped_student_ids(admin_user)
         query = (
             db.query(StudentProfile)
             .join(User, StudentProfile.user_id == User.id)
             .filter(User.role == UserRole.STUDENT.value)
         )
+        if scoped_ids is not None:
+            query = query.filter(StudentProfile.id.in_(scoped_ids))
 
         if search:
             search_fmt = f"%{search.strip()}%"
@@ -381,6 +401,7 @@ def update_student_schedule(
     db: Session = Depends(get_db)
 ):
     """Update student's tentative exam date, course completion target, unavailability dates, and class timetable."""
+    verify_admin_student_access(admin_user, student_id)
     student = db.query(StudentProfile).filter(StudentProfile.id == student_id).first()
     if not student:
         raise HTTPException(status_code=404, detail="Student profile not found.")
@@ -742,8 +763,10 @@ def list_student_study_plans(
     approval_status: Optional[str] = None,
     course_id: Optional[str] = None,
     search: Optional[str] = None,
+    admin_user: User = Depends(require_admin),
     db: Session = Depends(get_db)
 ):
+    scoped_ids = get_scoped_student_ids(admin_user)
     query = (
         db.query(StudyPlan)
         .join(StudentProfile, StudyPlan.student_id == StudentProfile.id)
@@ -751,6 +774,8 @@ def list_student_study_plans(
         .join(Course, StudyPlan.course_id == Course.id)
         .filter(StudyPlan.is_active == True)
     )
+    if scoped_ids is not None:
+        query = query.filter(StudyPlan.student_id.in_(scoped_ids))
 
     if approval_status and approval_status != "ALL":
         if approval_status == PlanApprovalStatus.PENDING_APPROVAL.value:
@@ -810,11 +835,13 @@ def list_student_study_plans(
 @router.get("/study-plans/{plan_id}")
 def get_admin_study_plan_detail(
     plan_id: str,
+    admin_user: User = Depends(require_admin),
     db: Session = Depends(get_db)
 ):
     plan = db.query(StudyPlan).filter(StudyPlan.id == plan_id).first()
     if not plan:
         raise HTTPException(status_code=404, detail="Study plan not found.")
+    verify_admin_student_access(admin_user, plan.student_id)
 
     serialized = serialize_study_plan(plan, include_tasks=True, apply_trial_mask=False)
     duration_days = max(1, (plan.target_completion_date - plan.start_date).days)
@@ -845,6 +872,7 @@ def review_student_study_plan(
     plan = db.query(StudyPlan).filter(StudyPlan.id == plan_id).first()
     if not plan:
         raise HTTPException(status_code=404, detail="Study plan not found.")
+    verify_admin_student_access(current_admin, plan.student_id)
 
     # Optional schedule adjustment by admin before approval
     if payload.available_days or payload.daily_study_hours or payload.target_completion_date:
@@ -914,6 +942,7 @@ def review_student_plan_edit(
     plan = db.query(StudyPlan).filter(StudyPlan.id == plan_id).first()
     if not plan:
         raise HTTPException(status_code=404, detail="Study plan not found.")
+    verify_admin_student_access(current_admin, plan.student_id)
     if not plan.has_pending_edit or not plan.pending_edit_data:
         raise HTTPException(status_code=400, detail="This study plan does not have a pending edit request.")
 
@@ -1015,6 +1044,7 @@ def admin_mark_task_complete(
     plan = db.query(StudyPlan).filter(StudyPlan.id == plan_id).first()
     if not plan:
         raise HTTPException(status_code=404, detail="Study plan not found.")
+    verify_admin_student_access(current_admin, plan.student_id)
 
     task = (
         db.query(StudyTask)
@@ -1160,13 +1190,15 @@ def create_admin_user(
             detail=f"An account with email '{clean_email}' already exists."
         )
 
+    assigned_ids = [sid for sid in (payload.assigned_student_ids or []) if sid]
     new_admin = User(
         email=clean_email,
         full_name=payload.full_name.strip(),
         role=UserRole.ADMIN.value,
         password_hash=get_password_hash(payload.password),
         is_active=True,
-        is_suspended=False
+        is_suspended=False,
+        assigned_student_ids=assigned_ids if assigned_ids else None,
     )
     db.add(new_admin)
     db.flush()
@@ -1176,12 +1208,42 @@ def create_admin_user(
         action="ADMIN_CREATED",
         resource_type="USER",
         resource_id=new_admin.id,
-        details={"created_email": clean_email, "role": new_admin.role, "full_name": new_admin.full_name}
+        details={"created_email": clean_email, "role": new_admin.role, "full_name": new_admin.full_name, "assigned_student_ids": assigned_ids}
     )
     db.add(audit)
     db.commit()
     db.refresh(new_admin)
     return new_admin
+
+
+@router.patch("/admins/{admin_id}/assigned-students", response_model=AdminUserResponse)
+def update_admin_assigned_students(
+    admin_id: str,
+    payload: AdminAssignedStudentsRequest,
+    current_admin: User = Depends(require_super_admin),
+    db: Session = Depends(get_db)
+):
+    """Assign specific students (or None for All Students) to an administrator account. Super Admin only."""
+    target = db.query(User).filter(User.id == admin_id).first()
+    if not target or target.role not in (UserRole.ADMIN.value, UserRole.SUPER_ADMIN.value):
+        raise HTTPException(status_code=404, detail="Administrator account not found.")
+    if target.role == UserRole.SUPER_ADMIN.value or target.email.lower() == "ankitk629990@gmail.com":
+        raise HTTPException(status_code=400, detail="Super Administrator always has access to all students.")
+
+    assigned_ids = [sid for sid in (payload.assigned_student_ids or []) if sid]
+    target.assigned_student_ids = assigned_ids if assigned_ids else None
+
+    audit = AuditLog(
+        actor_id=current_admin.id,
+        action="ADMIN_ASSIGNED_STUDENTS_UPDATED",
+        resource_type="USER",
+        resource_id=target.id,
+        details={"assigned_student_ids": assigned_ids}
+    )
+    db.add(audit)
+    db.commit()
+    db.refresh(target)
+    return target
 
 
 @router.delete("/admins/{admin_id}")

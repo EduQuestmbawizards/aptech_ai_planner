@@ -68,6 +68,7 @@ def _ensure_all_schema_columns():
             "users": [
                 ("is_suspended", "BOOLEAN NOT NULL DEFAULT FALSE"),
                 ("is_active", "BOOLEAN NOT NULL DEFAULT TRUE"),
+                ("assigned_student_ids", "JSON" if is_pg else "TEXT"),
             ],
             "enrollments": [
                 ("access_type", "VARCHAR(16) NOT NULL DEFAULT 'FULL'"),
