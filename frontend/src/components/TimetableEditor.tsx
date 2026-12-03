@@ -241,7 +241,7 @@ export const TimetableEditor: React.FC<TimetableEditorProps> = ({ rows, onChange
                             type="text"
                             value={slot.us_time}
                             onChange={(e) => handleSlotChange(dayIdx, slotIdx, 'us_time', e.target.value)}
-                            placeholder="US Time (e.g. 11:00 AM CST)"
+                            placeholder="US Time (CST) e.g. 11:00 AM"
                             className="w-full px-2 py-1 border border-slate-200 rounded text-[11px] font-mono focus:ring-1 focus:ring-amber-400 focus:outline-none"
                           />
                         </div>
@@ -250,7 +250,7 @@ export const TimetableEditor: React.FC<TimetableEditorProps> = ({ rows, onChange
                             type="text"
                             value={slot.indian_time}
                             onChange={(e) => handleSlotChange(dayIdx, slotIdx, 'indian_time', e.target.value)}
-                            placeholder="IST (e.g. 10:30 PM)"
+                            placeholder="Indian Time (IST)"
                             className="w-full px-2 py-1 border border-slate-200 rounded text-[11px] font-mono focus:ring-1 focus:ring-amber-400 focus:outline-none"
                           />
                         </div>

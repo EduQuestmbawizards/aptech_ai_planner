@@ -508,8 +508,8 @@ export const MyPlannerPage: React.FC = () => {
                       <th className="py-2.5 px-3">US Day (CST)</th>
                       <th className="py-2.5 px-3">India Day (IST)</th>
                       <th className="py-2.5 px-3">Availability</th>
-                      <th className="py-2.5 px-3">US Time</th>
-                      <th className="py-2.5 px-3">Indian Time</th>
+                      <th className="py-2.5 px-3">US Time (CST)</th>
+                      <th className="py-2.5 px-3">Indian Time (IST)</th>
                       <th className="py-2.5 px-3">Topics / Subject</th>
                     </tr>
                   </thead>
