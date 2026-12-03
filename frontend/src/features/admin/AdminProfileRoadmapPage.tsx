@@ -1358,7 +1358,7 @@ export const AdminProfileRoadmapPage: React.FC = () => {
 
                     <div className="pt-2 border-t border-amber-200/60 flex items-center justify-between flex-wrap gap-2">
                       <span className="text-[11px] font-semibold text-amber-950">
-                        Proposal change hui hai? Nayi HTML file upload karein:
+                        Proposal updated? Upload a new HTML file:
                       </span>
                       <label className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs cursor-pointer shadow-xs transition-colors">
                         <Upload className="w-3.5 h-3.5" />

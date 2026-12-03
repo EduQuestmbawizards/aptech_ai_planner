@@ -851,7 +851,7 @@ export const AdminStudentsPage: React.FC = () => {
                   <span>Exam Target, Course Completion &amp; Unavailability (Optional)</span>
                 </div>
                 <p className="text-[11px] text-amber-900/80 leading-relaxed">
-                  Yeh details student ke Study Planner ke top card me show hongi, aur agar student beech me available nahi hai to classes aage working days par shift ho jayengi.
+                  These details will appear in the summary card at the top of the student's Study Planner, and any classes falling during unavailable dates will automatically shift to upcoming working days.
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -936,7 +936,7 @@ export const AdminStudentsPage: React.FC = () => {
                     className="mt-1 w-full text-xs px-3 py-2 border border-slate-300 bg-white rounded-lg focus:ring-2 focus:ring-amber-400 focus:outline-none"
                   />
                   <span className="text-[10px] text-amber-900/75 mt-0.5 block">
-                    Jo bhi timings aap yahan paste karenge, wo student ke Study Planner ke top card me show hongi.
+                    Any class timings entered here will be displayed in the summary card at the top of the student's Study Planner.
                   </span>
                 </div>
               </div>

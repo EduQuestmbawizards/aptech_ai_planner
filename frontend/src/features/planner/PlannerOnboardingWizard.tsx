@@ -358,7 +358,7 @@ export const PlannerOnboardingWizard: React.FC = () => {
                   className="w-full text-xs font-bold px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 shadow-2xs focus:ring-2 focus:ring-amber-400 focus:outline-none"
                 />
                 <span className="text-[10px] text-slate-500 mt-1 block">
-                  Defaults to Today, ya kal/past date select karein.
+                  Defaults to today, or select a past/custom start date.
                 </span>
               </div>
 
@@ -376,7 +376,7 @@ export const PlannerOnboardingWizard: React.FC = () => {
                   className="w-full text-xs font-bold px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 shadow-2xs focus:ring-2 focus:ring-amber-400 focus:outline-none"
                 />
                 <span className="text-[10px] text-slate-500 mt-1 block">
-                  Preset click karein ya custom date pick karein.
+                  Click a quick preset below or pick a custom target date.
                 </span>
               </div>
             </div>
@@ -412,7 +412,7 @@ export const PlannerOnboardingWizard: React.FC = () => {
             <div className="mt-3 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 flex items-center gap-2">
               <Calendar className="w-4 h-4 text-amber-700 flex-shrink-0" />
               <span>
-                Plan Timeline: <strong>{startDate}</strong> se <strong>{targetDate}</strong> tak ({totalDays} days / {approxMonths} months).
+                Plan Timeline: From <strong>{startDate}</strong> to <strong>{targetDate}</strong> ({totalDays} days / {approxMonths} months).
               </span>
             </div>
           </div>
@@ -562,7 +562,7 @@ export const PlannerOnboardingWizard: React.FC = () => {
                 <span>Planned Unavailability / Leave Dates (Optional)</span>
               </div>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                Agar aap beech me kuch din ya 1 week available nahi rahenge (exams/travel), to start &amp; end date daalein — un dino koi class assign nahi hogi aur topics aage working days par shift ho jayenge.
+                If you will be unavailable for a few days or a week (due to exams or travel), enter your start and end dates — no classes will be scheduled on those dates and topics will shift to upcoming working days.
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
