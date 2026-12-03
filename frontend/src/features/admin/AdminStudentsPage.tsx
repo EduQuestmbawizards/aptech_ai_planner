@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../services/api';
 import { StudentDetail, Course, ClassTimetableRow } from '../../types';
-import { TimetableEditor } from '../../components/TimetableEditor';
+import { TimetableEditor, normalizeTimetableSlots } from '../../components/TimetableEditor';
 import {
   Users,
   Search,
@@ -103,7 +103,11 @@ export const AdminStudentsPage: React.FC = () => {
     setEditErrorMsg(null);
     try {
       const cleanedRows = editForm.class_timetable.filter(
-        (r) => r.us_day || r.india_day || r.availability || r.us_time || r.indian_time || r.topics
+        (r) =>
+          r.us_day ||
+          r.india_day ||
+          r.availability ||
+          normalizeTimetableSlots(r).some((s) => s.topics || s.us_time || s.indian_time || s.teacher)
       );
       await api.patch(`/admin/students/${editingStudent.id}`, {
         tentative_exam_date: editForm.tentative_exam_date || null,
@@ -180,7 +184,11 @@ export const AdminStudentsPage: React.FC = () => {
         course_completion_date: formData.course_completion_date || undefined,
         class_timetable_note: formData.class_timetable_note.trim() || undefined,
         class_timetable: formData.class_timetable.filter(
-          (r) => r.us_day || r.india_day || r.availability || r.us_time || r.indian_time || r.topics
+          (r) =>
+            r.us_day ||
+            r.india_day ||
+            r.availability ||
+            normalizeTimetableSlots(r).some((s) => s.topics || s.us_time || s.indian_time || s.teacher)
         ),
       };
       const res = await api.post('/admin/students', payloadToSend);

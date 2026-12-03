@@ -25,6 +25,13 @@ export interface User {
   profile_end_date?: string;
 }
 
+export interface ClassTimetableSlot {
+  topics: string;
+  teacher?: string;
+  us_time: string;
+  indian_time: string;
+}
+
 export interface ClassTimetableRow {
   us_day: string;
   india_day: string;
@@ -32,6 +39,7 @@ export interface ClassTimetableRow {
   us_time: string;
   indian_time: string;
   topics: string;
+  sessions?: ClassTimetableSlot[];
 }
 
 export interface StudentDetail {

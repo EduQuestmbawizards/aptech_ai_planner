@@ -514,16 +514,59 @@ export const MyPlannerPage: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/10 text-slate-100">
-                    {plan.class_timetable.map((row, idx) => (
-                      <tr key={idx} className="hover:bg-white/5">
-                        <td className="py-2 px-3 font-bold text-white whitespace-nowrap">{row.us_day || '—'}</td>
-                        <td className="py-2 px-3 text-slate-200">{row.india_day || '—'}</td>
-                        <td className="py-2 px-3 text-emerald-300 font-semibold whitespace-nowrap">{row.availability || '—'}</td>
-                        <td className="py-2 px-3 text-sky-300 font-mono text-[11px] whitespace-nowrap">{row.us_time || '—'}</td>
-                        <td className="py-2 px-3 text-amber-300 font-mono text-[11px] whitespace-nowrap">{row.indian_time || '—'}</td>
-                        <td className="py-2 px-3 font-semibold text-white">{row.topics || '—'}</td>
-                      </tr>
-                    ))}
+                    {plan.class_timetable.map((row, idx) => {
+                      const slots =
+                        row.sessions && row.sessions.length > 0
+                          ? row.sessions
+                          : [
+                              {
+                                topics: row.topics || '',
+                                teacher: '',
+                                us_time: row.us_time || '',
+                                indian_time: row.indian_time || '',
+                              },
+                            ];
+                      return slots.map((slot, sIdx) => (
+                        <tr key={`${idx}-${sIdx}`} className="hover:bg-white/5">
+                          {sIdx === 0 && (
+                            <>
+                              <td
+                                rowSpan={slots.length}
+                                className="py-2 px-3 font-bold text-white whitespace-nowrap align-top border-r border-white/10"
+                              >
+                                {row.us_day || '—'}
+                              </td>
+                              <td
+                                rowSpan={slots.length}
+                                className="py-2 px-3 text-slate-200 align-top border-r border-white/10"
+                              >
+                                {row.india_day || '—'}
+                              </td>
+                              <td
+                                rowSpan={slots.length}
+                                className="py-2 px-3 text-emerald-300 font-semibold whitespace-nowrap align-top border-r border-white/10"
+                              >
+                                {row.availability || '—'}
+                              </td>
+                            </>
+                          )}
+                          <td className="py-2 px-3 text-sky-300 font-mono text-[11px] whitespace-nowrap">
+                            {slot.us_time || '—'}
+                          </td>
+                          <td className="py-2 px-3 text-amber-300 font-mono text-[11px] whitespace-nowrap">
+                            {slot.indian_time || '—'}
+                          </td>
+                          <td className="py-2 px-3 font-semibold text-white">
+                            <span>{slot.topics || '—'}</span>
+                            {slot.teacher && (
+                              <span className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/30">
+                                {slot.teacher}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ));
+                    })}
                   </tbody>
                 </table>
               </div>

@@ -2,6 +2,12 @@ from typing import Optional, List
 from datetime import datetime, date
 from pydantic import BaseModel, EmailStr, ConfigDict
 
+class ClassTimetableSlot(BaseModel):
+    topics: str = ""
+    teacher: str = ""
+    us_time: str = ""
+    indian_time: str = ""
+
 class ClassTimetableRow(BaseModel):
     us_day: str = ""
     india_day: str = ""
@@ -9,6 +15,7 @@ class ClassTimetableRow(BaseModel):
     us_time: str = ""
     indian_time: str = ""
     topics: str = ""
+    sessions: Optional[List[ClassTimetableSlot]] = None
 
 class StudentCreateRequest(BaseModel):
     full_name: str
