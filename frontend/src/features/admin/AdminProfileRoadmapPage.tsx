@@ -85,7 +85,7 @@ export const AdminProfileRoadmapPage: React.FC = () => {
   const [sessionDate, setSessionDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [sessionTopic, setSessionTopic] = useState<string>('');
   const [sessionDescription, setSessionDescription] = useState<string>('');
-  const [sessionDuration, setSessionDuration] = useState<number>(60);
+  const [sessionDuration, setSessionDuration] = useState<string>('');
   const [sessionStatus, setSessionStatus] = useState<AttendanceStatusType>('PRESENT');
   const [sessionRemarks, setSessionRemarks] = useState<string>('');
   const [sessionAttachments, setSessionAttachments] = useState<SessionAttachmentItem[]>([]);
@@ -311,7 +311,7 @@ export const AdminProfileRoadmapPage: React.FC = () => {
     setSessionDate(initialDate);
     setSessionTopic('');
     setSessionDescription('');
-    setSessionDuration(60);
+    setSessionDuration('');
     setSessionStatus('PRESENT');
     setSessionRemarks('');
     setSessionAttachments([]);
@@ -325,7 +325,7 @@ export const AdminProfileRoadmapPage: React.FC = () => {
     setSessionDate(session.session_date);
     setSessionTopic(session.topic);
     setSessionDescription(session.description);
-    setSessionDuration(session.duration_minutes || 60);
+    setSessionDuration(session.duration_minutes ? String(session.duration_minutes) : '');
     setSessionStatus(session.status);
     setSessionRemarks(session.remarks || '');
 
@@ -414,7 +414,7 @@ export const AdminProfileRoadmapPage: React.FC = () => {
       session_date: sessionDate,
       topic: sessionTopic.trim(),
       description: sessionDescription.trim(),
-      duration_minutes: Number(sessionDuration),
+      duration_minutes: sessionDuration.trim() ? Number(sessionDuration) : null,
       status: sessionStatus,
       remarks: sessionRemarks.trim() || null,
       attachments: sessionAttachments,
@@ -1506,13 +1506,16 @@ export const AdminProfileRoadmapPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Duration (Mins)</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Duration (Mins) <span className="text-slate-400 font-normal">(Optional)</span>
+                  </label>
                   <input
                     type="number"
-                    min={15}
-                    max={360}
+                    min={0}
+                    max={600}
+                    placeholder="Optional (e.g. 60)"
                     value={sessionDuration}
-                    onChange={(e) => setSessionDuration(Number(e.target.value))}
+                    onChange={(e) => setSessionDuration(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-medium"
                   />
                 </div>
@@ -1528,6 +1531,7 @@ export const AdminProfileRoadmapPage: React.FC = () => {
                     <option value="ABSENT">ABSENT</option>
                     <option value="LATE">LATE</option>
                     <option value="EXCUSED">EXCUSED</option>
+                    <option value="NA">NA (Not Applicable)</option>
                   </select>
                 </div>
               </div>

@@ -402,7 +402,7 @@ class ProfileRoadmapService:
         session_date: date,
         topic: str,
         description: str,
-        duration_minutes: int = 45,
+        duration_minutes: Optional[int] = None,
         status: str = "PRESENT",
         remarks: Optional[str] = None,
         marked_by: Optional[str] = None,
@@ -451,7 +451,7 @@ class ProfileRoadmapService:
             session_date=_to_date(session_date),
             topic=topic.strip(),
             description=description.strip(),
-            duration_minutes=duration_minutes,
+            duration_minutes=duration_minutes if duration_minutes is not None else 0,
             status=status.upper().strip(),
             remarks=remarks.strip() if remarks else None,
             marked_by=marked_by,
@@ -510,6 +510,8 @@ class ProfileRoadmapService:
             else:
                 session.attachments = None
 
+        if "duration_minutes" in update_data and update_data["duration_minutes"] is None:
+            session.duration_minutes = 0
         for field, val in update_data.items():
             if val is not None and hasattr(session, field):
                 if field == "session_date":

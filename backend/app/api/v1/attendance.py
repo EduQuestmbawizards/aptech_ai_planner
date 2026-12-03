@@ -191,8 +191,9 @@ def get_my_attendance(
     late = sum(1 for r in all_record_schemas if r.status == AttendanceStatus.LATE.value)
     absent = sum(1 for r in all_record_schemas if r.status == AttendanceStatus.ABSENT.value)
     excused = sum(1 for r in all_record_schemas if r.status == AttendanceStatus.EXCUSED.value)
+    na_count = sum(1 for r in all_record_schemas if r.status == "NA")
     effective_present = present + (0.5 * late)
-    base_denominator = total - excused if (total - excused) > 0 else total
+    base_denominator = total - excused - na_count if (total - excused - na_count) > 0 else total
     percentage = round((effective_present / base_denominator * 100), 1) if base_denominator > 0 else 100.0
 
     summary = AttendanceSummary(

@@ -73,7 +73,7 @@ export interface StudentDetail {
   activation_url?: string | null;
 }
 
-export type AttendanceStatusType = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED';
+export type AttendanceStatusType = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED' | 'NA';
 
 export interface SessionAttachmentItem {
   url: string;

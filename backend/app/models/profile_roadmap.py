@@ -60,8 +60,8 @@ class ProfileSessionAttendance(Base):
     session_date = Column(Date, default=date.today, nullable=False, index=True)
     topic = Column(String(255), nullable=False)
     description = Column(Text, nullable=False)
-    duration_minutes = Column(Integer, default=45, nullable=False)
-    status = Column(String(16), default="PRESENT", nullable=False) # PRESENT, ABSENT, LATE, EXCUSED
+    duration_minutes = Column(Integer, default=0, nullable=True)
+    status = Column(String(16), default="PRESENT", nullable=False) # PRESENT, ABSENT, LATE, EXCUSED, NA
     remarks = Column(Text, nullable=True)
     marked_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
 

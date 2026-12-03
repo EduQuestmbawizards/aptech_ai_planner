@@ -62,8 +62,8 @@ class ProfileSessionAttendanceCreate(BaseModel):
     session_date: date
     topic: str = Field(..., description="Topic covered or taught in the session")
     description: str = Field(..., description="Detailed description of what was taught, discussion details, or MoM")
-    duration_minutes: int = Field(45, ge=1, le=600, description="Session duration in minutes")
-    status: str = Field("PRESENT", description="PRESENT, ABSENT, LATE, EXCUSED")
+    duration_minutes: Optional[int] = Field(None, ge=0, le=600, description="Optional session duration in minutes")
+    status: str = Field("PRESENT", description="PRESENT, ABSENT, LATE, EXCUSED, NA")
     remarks: Optional[str] = None
     document_url: Optional[str] = None
     document_name: Optional[str] = None
@@ -77,7 +77,7 @@ class ProfileSessionAttendanceUpdate(BaseModel):
     session_date: Optional[date] = None
     topic: Optional[str] = None
     description: Optional[str] = None
-    duration_minutes: Optional[int] = Field(None, ge=1, le=600)
+    duration_minutes: Optional[int] = Field(None, ge=0, le=600)
     status: Optional[str] = None
     remarks: Optional[str] = None
     document_url: Optional[str] = None
@@ -95,7 +95,7 @@ class ProfileSessionAttendanceResponse(BaseModel):
     session_date: Optional[Any] = None
     topic: Optional[str] = "Mentorship Session"
     description: Optional[str] = ""
-    duration_minutes: Optional[int] = 45
+    duration_minutes: Optional[int] = None
     status: Optional[str] = "PRESENT"
     remarks: Optional[str] = None
     marked_by: Optional[str] = None
