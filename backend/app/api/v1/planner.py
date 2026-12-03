@@ -171,14 +171,33 @@ def preview_plan_feasibility(
             detail="Target completion date must be after the start date."
         )
 
+    if payload.unavailable_start_date and payload.unavailable_end_date:
+        if payload.unavailable_end_date < payload.unavailable_start_date:
+            raise HTTPException(
+                status_code=400,
+                detail="Unavailable end date cannot be earlier than unavailable start date."
+            )
+
+    if payload.unavailable_start_date is not None or payload.unavailable_end_date is not None:
+        student.unavailable_start_date = payload.unavailable_start_date
+        student.unavailable_end_date = payload.unavailable_end_date
+        db.flush()
+
+    if payload.unavailable_start_date and payload.unavailable_end_date:
+        if payload.unavailable_end_date < payload.unavailable_start_date:
+            raise HTTPException(
+                status_code=400,
+                detail="Unavailable end date cannot be earlier than unavailable start date."
+            )
+
     feasibility = SchedulerEngine.calculate_capacity_feasibility(
         course_hours=course.total_learning_hours,
         start=start,
         target_date=payload.target_completion_date,
         daily_hours=payload.daily_study_hours,
         available_days=payload.available_days,
-        unavailable_start=student.unavailable_start_date,
-        unavailable_end=student.unavailable_end_date,
+        unavailable_start=payload.unavailable_start_date or student.unavailable_start_date,
+        unavailable_end=payload.unavailable_end_date or student.unavailable_end_date,
     )
     return feasibility
 
@@ -206,6 +225,18 @@ def generate_study_plan(
             status_code=400,
             detail="Target completion date must be after the start date."
         )
+
+    if payload.unavailable_start_date and payload.unavailable_end_date:
+        if payload.unavailable_end_date < payload.unavailable_start_date:
+            raise HTTPException(
+                status_code=400,
+                detail="Unavailable end date cannot be earlier than unavailable start date."
+            )
+
+    if payload.unavailable_start_date is not None or payload.unavailable_end_date is not None:
+        student.unavailable_start_date = payload.unavailable_start_date
+        student.unavailable_end_date = payload.unavailable_end_date
+        db.flush()
 
     plan = AIPlannerService.generate_and_save_plan(
         db=db,

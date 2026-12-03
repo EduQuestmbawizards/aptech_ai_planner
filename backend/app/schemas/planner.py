@@ -14,6 +14,8 @@ class PlannerOnboardingRequest(BaseModel):
     known_topics: List[str] = []
     weak_topics: List[str] = []
     pace_preference: Optional[str] = "STEADY" # ACCELERATED, STEADY, IN_DEPTH
+    unavailable_start_date: Optional[date] = None
+    unavailable_end_date: Optional[date] = None
 
 class PlannerAdjustRequest(BaseModel):
     available_days: List[str] # ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]

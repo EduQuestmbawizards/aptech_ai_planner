@@ -66,6 +66,8 @@ export const PlannerOnboardingWizard: React.FC = () => {
   const [availableDays, setAvailableDays] = useState<string[]>(['MON', 'TUE', 'WED', 'THU', 'FRI']);
   const [preferredStyle, setPreferredStyle] = useState<string>('BALANCED');
   const [goalNote, setGoalNote] = useState<string>('Complete full syllabus with practice & revision');
+  const [unavailableStartDate, setUnavailableStartDate] = useState<string>('');
+  const [unavailableEndDate, setUnavailableEndDate] = useState<string>('');
 
   // Step 3: Feasibility Preview & Submit
   const [feasibility, setFeasibility] = useState<CapacityFeasibility | null>(null);
@@ -167,6 +169,8 @@ export const PlannerOnboardingWizard: React.FC = () => {
         learning_goals: goalNote ? [goalNote] : [],
         known_topics: [],
         weak_topics: [],
+        unavailable_start_date: unavailableStartDate || undefined,
+        unavailable_end_date: unavailableEndDate || undefined,
       });
       setFeasibility(res.data);
       setStep(3);
@@ -195,6 +199,8 @@ export const PlannerOnboardingWizard: React.FC = () => {
         learning_goals: goalNote ? [goalNote] : [],
         known_topics: [],
         weak_topics: [],
+        unavailable_start_date: unavailableStartDate || undefined,
+        unavailable_end_date: unavailableEndDate || undefined,
       });
       navigate('/planner');
     } catch (err: any) {
@@ -546,6 +552,54 @@ export const PlannerOnboardingWizard: React.FC = () => {
                 className="w-full text-xs px-3 py-2.5 border border-slate-300 rounded-xl text-slate-900"
               />
             </div>
+          </div>
+
+          {/* Planned Unavailability / Leave Window */}
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+            <div>
+              <div className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                <span>Planned Unavailability / Leave Dates (Optional)</span>
+              </div>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Agar aap beech me kuch din ya 1 week available nahi rahenge (exams/travel), to start &amp; end date daalein — un dino koi class assign nahi hogi aur topics aage working days par shift ho jayenge.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Unavailable From</label>
+                <input
+                  type="date"
+                  value={unavailableStartDate}
+                  min={startDate}
+                  max={targetDate}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setUnavailableStartDate(val);
+                    if (unavailableEndDate && val && unavailableEndDate < val) {
+                      setUnavailableEndDate(val);
+                    }
+                  }}
+                  className="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 focus:ring-2 focus:ring-amber-400 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Unavailable Until</label>
+                <input
+                  type="date"
+                  value={unavailableEndDate}
+                  min={unavailableStartDate || startDate}
+                  max={targetDate}
+                  onChange={(e) => setUnavailableEndDate(e.target.value)}
+                  className="w-full text-xs font-semibold px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 focus:ring-2 focus:ring-amber-400 focus:outline-none"
+                />
+              </div>
+            </div>
+            {unavailableStartDate && unavailableEndDate && (
+              <div className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">
+                Classes from <strong>{unavailableStartDate}</strong> to <strong>{unavailableEndDate}</strong> will be skipped and shifted to upcoming working days.
+              </div>
+            )}
           </div>
 
           <div className="pt-2 flex justify-between">
