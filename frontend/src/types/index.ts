@@ -377,6 +377,7 @@ export interface StudyPlan {
   course_completion_date?: string | null;
   unavailable_start_date?: string | null;
   unavailable_end_date?: string | null;
+  class_timetable_note?: string | null;
   milestones: Milestone[];
   created_at: string;
   tasks?: StudyTask[];

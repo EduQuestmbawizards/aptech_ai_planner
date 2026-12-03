@@ -47,6 +47,7 @@ class StudentProfile(Base):
     unavailable_end_date = Column(Date, nullable=True)
     tentative_exam_date = Column(Date, nullable=True)
     course_completion_date = Column(Date, nullable=True)
+    class_timetable_note = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 

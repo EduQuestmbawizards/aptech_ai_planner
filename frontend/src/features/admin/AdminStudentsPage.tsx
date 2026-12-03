@@ -63,6 +63,7 @@ export const AdminStudentsPage: React.FC = () => {
     unavailable_end_date: '',
     tentative_exam_date: '',
     course_completion_date: '',
+    class_timetable_note: '',
   });
   const [excelFile, setExcelFile] = useState<File | null>(null);
 
@@ -122,6 +123,7 @@ export const AdminStudentsPage: React.FC = () => {
         unavailable_end_date: formData.unavailable_end_date || undefined,
         tentative_exam_date: formData.tentative_exam_date || undefined,
         course_completion_date: formData.course_completion_date || undefined,
+        class_timetable_note: formData.class_timetable_note.trim() || undefined,
       };
       const res = await api.post('/admin/students', payloadToSend);
       const studentId = res.data.student_id;
@@ -169,6 +171,7 @@ export const AdminStudentsPage: React.FC = () => {
         unavailable_end_date: '',
         tentative_exam_date: '',
         course_completion_date: '',
+        class_timetable_note: '',
       });
       setExcelFile(null);
     } catch (err: any) {
@@ -918,6 +921,24 @@ export const AdminStudentsPage: React.FC = () => {
                     day(s) ({formData.unavailable_start_date} → {formData.unavailable_end_date})
                   </div>
                 )}
+
+                <div className="pt-1 border-t border-amber-200/60">
+                  <label className="block text-[11px] font-semibold text-slate-700">
+                    Class Timetable / Timing Note (Optional)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={formData.class_timetable_note}
+                    onChange={(e) => setFormData({ ...formData, class_timetable_note: e.target.value })}
+                    placeholder={
+                      'Mon/Wed/Fri/Sun at 10:30 PM IST — C/O & B/B\nSat/Sun 6:00 AM - 7:00 AM IST — Biology'
+                    }
+                    className="mt-1 w-full text-xs px-3 py-2 border border-slate-300 bg-white rounded-lg focus:ring-2 focus:ring-amber-400 focus:outline-none"
+                  />
+                  <span className="text-[10px] text-amber-900/75 mt-0.5 block">
+                    Jo bhi timings aap yahan paste karenge, wo student ke Study Planner ke top card me show hongi.
+                  </span>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

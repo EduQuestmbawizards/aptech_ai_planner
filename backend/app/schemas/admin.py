@@ -19,6 +19,7 @@ class StudentCreateRequest(BaseModel):
     unavailable_end_date: Optional[date] = None
     tentative_exam_date: Optional[date] = None
     course_completion_date: Optional[date] = None
+    class_timetable_note: Optional[str] = None
 
 class StudentUpdateRequest(BaseModel):
     full_name: Optional[str] = None
@@ -32,6 +33,7 @@ class StudentUpdateRequest(BaseModel):
     unavailable_end_date: Optional[date] = None
     tentative_exam_date: Optional[date] = None
     course_completion_date: Optional[date] = None
+    class_timetable_note: Optional[str] = None
 
 class StudentStatusUpdateRequest(BaseModel):
     is_active: Optional[bool] = None

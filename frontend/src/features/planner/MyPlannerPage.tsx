@@ -491,6 +491,18 @@ export const MyPlannerPage: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {plan.class_timetable_note && plan.class_timetable_note.trim() && (
+          <div className="mt-3 pt-3 border-t border-white/10">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1.5 flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
+              <span>Class Timetable &amp; Schedule</span>
+            </div>
+            <div className="bg-white/5 rounded-xl p-3 border border-white/10 text-xs text-slate-100 font-medium whitespace-pre-line leading-relaxed">
+              {plan.class_timetable_note}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 2. Top Summary Card & Action Buttons */}

@@ -62,6 +62,7 @@ def _ensure_all_schema_columns():
                 ("unavailable_end_date", "DATE"),
                 ("tentative_exam_date", "DATE"),
                 ("course_completion_date", "DATE"),
+                ("class_timetable_note", "TEXT"),
             ],
             "users": [
                 ("is_suspended", "BOOLEAN NOT NULL DEFAULT FALSE"),
