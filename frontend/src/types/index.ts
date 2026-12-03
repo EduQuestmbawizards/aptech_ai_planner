@@ -373,6 +373,10 @@ export interface StudyPlan {
   has_pending_edit?: boolean;
   pending_edit_data?: PendingEditData | null;
   versions_count?: number;
+  tentative_exam_date?: string | null;
+  course_completion_date?: string | null;
+  unavailable_start_date?: string | null;
+  unavailable_end_date?: string | null;
   milestones: Milestone[];
   created_at: string;
   tasks?: StudyTask[];

@@ -60,6 +60,8 @@ def _ensure_all_schema_columns():
                 ("profile_end_date", "VARCHAR(64)"),
                 ("unavailable_start_date", "DATE"),
                 ("unavailable_end_date", "DATE"),
+                ("tentative_exam_date", "DATE"),
+                ("course_completion_date", "DATE"),
             ],
             "users": [
                 ("is_suspended", "BOOLEAN NOT NULL DEFAULT FALSE"),

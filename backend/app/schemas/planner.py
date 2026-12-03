@@ -121,6 +121,10 @@ class StudyPlanResponse(BaseModel):
     has_pending_edit: bool = False
     pending_edit_data: Optional[dict] = None
     versions_count: int = 0
+    tentative_exam_date: Optional[date] = None
+    course_completion_date: Optional[date] = None
+    unavailable_start_date: Optional[date] = None
+    unavailable_end_date: Optional[date] = None
     milestones: List[MilestoneSchema] = []
     created_at: datetime
 

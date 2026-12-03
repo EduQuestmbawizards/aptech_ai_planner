@@ -61,6 +61,8 @@ export const AdminStudentsPage: React.FC = () => {
     profile_end_date: '',
     unavailable_start_date: '',
     unavailable_end_date: '',
+    tentative_exam_date: '',
+    course_completion_date: '',
   });
   const [excelFile, setExcelFile] = useState<File | null>(null);
 
@@ -118,6 +120,8 @@ export const AdminStudentsPage: React.FC = () => {
         profile_end_date: formData.profile_end_date || undefined,
         unavailable_start_date: formData.unavailable_start_date || undefined,
         unavailable_end_date: formData.unavailable_end_date || undefined,
+        tentative_exam_date: formData.tentative_exam_date || undefined,
+        course_completion_date: formData.course_completion_date || undefined,
       };
       const res = await api.post('/admin/students', payloadToSend);
       const studentId = res.data.student_id;
@@ -163,6 +167,8 @@ export const AdminStudentsPage: React.FC = () => {
         profile_end_date: '',
         unavailable_start_date: '',
         unavailable_end_date: '',
+        tentative_exam_date: '',
+        course_completion_date: '',
       });
       setExcelFile(null);
     } catch (err: any) {
@@ -835,16 +841,38 @@ export const AdminStudentsPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Planned Unavailability / Leave Window */}
-              <div className="p-3.5 bg-amber-50/70 border border-amber-200/80 rounded-xl space-y-2.5">
+              {/* Exam, Course Completion & Unavailability Window */}
+              <div className="p-3.5 bg-amber-50/70 border border-amber-200/80 rounded-xl space-y-3">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-amber-950">
                   <Calendar className="w-4 h-4 text-amber-600 flex-shrink-0" />
-                  <span>Student Unavailability / Leave Dates (Optional)</span>
+                  <span>Exam Target, Course Completion &amp; Unavailability (Optional)</span>
                 </div>
                 <p className="text-[11px] text-amber-900/80 leading-relaxed">
-                  Agar student beech me kuch din ya 1 week available nahi rahega, to yahan start &amp; end date select karein. Un dates par koi class assign nahi hogi aur topics aage working days par shift ho jayenge.
+                  Yeh details student ke Study Planner ke top card me show hongi, aur agar student beech me available nahi hai to classes aage working days par shift ho jayengi.
                 </p>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700">Tentative Exam Date</label>
+                    <input
+                      type="date"
+                      value={formData.tentative_exam_date}
+                      onChange={(e) => setFormData({ ...formData, tentative_exam_date: e.target.value })}
+                      className="mt-1 w-full text-xs px-3 py-2 border border-slate-300 bg-white rounded-lg focus:ring-2 focus:ring-amber-400 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700">Course Completion Date</label>
+                    <input
+                      type="date"
+                      value={formData.course_completion_date}
+                      onChange={(e) => setFormData({ ...formData, course_completion_date: e.target.value })}
+                      className="mt-1 w-full text-xs px-3 py-2 border border-slate-300 bg-white rounded-lg focus:ring-2 focus:ring-amber-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-amber-200/60">
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700">Unavailable From</label>
                     <input
@@ -875,6 +903,21 @@ export const AdminStudentsPage: React.FC = () => {
                     />
                   </div>
                 </div>
+
+                {formData.unavailable_start_date && formData.unavailable_end_date && (
+                  <div className="text-[11px] font-bold text-amber-900 bg-amber-100/80 px-2.5 py-1.5 rounded-lg border border-amber-300">
+                    Unavailable Duration:{' '}
+                    {Math.max(
+                      1,
+                      Math.round(
+                        (new Date(formData.unavailable_end_date).getTime() -
+                          new Date(formData.unavailable_start_date).getTime()) /
+                          86400000
+                      ) + 1
+                    )}{' '}
+                    day(s) ({formData.unavailable_start_date} → {formData.unavailable_end_date})
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -441,6 +441,58 @@ export const MyPlannerPage: React.FC = () => {
         </div>
       )}
 
+      {/* 1.5 Exam, Course Completion & Unavailability Summary Card */}
+      <div className="bg-gradient-to-r from-slate-900 via-slate-850 to-slate-900 text-white rounded-2xl p-4 sm:p-5 border border-amber-400/30 shadow-md">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+          <div className="bg-white/5 rounded-xl p-3 border border-white/10">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+              Tentative Exam Date
+            </div>
+            <div className="text-sm font-black text-white mt-1 flex items-center gap-1.5">
+              <Calendar className="w-4 h-4 text-amber-400 flex-shrink-0" />
+              <span>{plan.tentative_exam_date || 'Not specified yet'}</span>
+            </div>
+          </div>
+
+          <div className="bg-white/5 rounded-xl p-3 border border-white/10">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+              Course Completion Target
+            </div>
+            <div className="text-sm font-black text-white mt-1 flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+              <span>{plan.course_completion_date || plan.target_completion_date}</span>
+            </div>
+          </div>
+
+          <div className="bg-white/5 rounded-xl p-3 border border-white/10">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-sky-300">
+              Student Unavailability / Leave
+            </div>
+            <div className="text-sm font-black text-white mt-1 flex items-center gap-1.5">
+              <Clock className="w-4 h-4 text-sky-400 flex-shrink-0" />
+              {plan.unavailable_start_date && plan.unavailable_end_date ? (
+                <span>
+                  {Math.max(
+                    1,
+                    Math.round(
+                      (new Date(plan.unavailable_end_date).getTime() -
+                        new Date(plan.unavailable_start_date).getTime()) /
+                        86400000
+                    ) + 1
+                  )}{' '}
+                  Day(s){' '}
+                  <span className="text-xs font-semibold text-slate-300">
+                    ({plan.unavailable_start_date} → {plan.unavailable_end_date})
+                  </span>
+                </span>
+              ) : (
+                <span>0 Days (Fully Available)</span>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* 2. Top Summary Card & Action Buttons */}
       <div className="bg-white rounded-3xl p-6 border border-amber-200/70 shadow-sm space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">

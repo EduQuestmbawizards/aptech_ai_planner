@@ -305,6 +305,8 @@ def create_student(
         profile_end_date=payload.profile_end_date,
         unavailable_start_date=payload.unavailable_start_date,
         unavailable_end_date=payload.unavailable_end_date,
+        tentative_exam_date=payload.tentative_exam_date,
+        course_completion_date=payload.course_completion_date,
     )
     db.add(student)
     db.flush()

@@ -115,6 +115,10 @@ def serialize_study_plan(plan: StudyPlan, include_tasks: bool = False, apply_tri
         has_pending_edit=bool(getattr(plan, "has_pending_edit", False)),
         pending_edit_data=getattr(plan, "pending_edit_data", None),
         versions_count=len(getattr(plan, "versions", []) or []),
+        tentative_exam_date=plan.student.tentative_exam_date if plan.student else None,
+        course_completion_date=plan.student.course_completion_date if plan.student else None,
+        unavailable_start_date=plan.student.unavailable_start_date if plan.student else None,
+        unavailable_end_date=plan.student.unavailable_end_date if plan.student else None,
         milestones=milestones_schemas,
         created_at=plan.created_at,
     )
