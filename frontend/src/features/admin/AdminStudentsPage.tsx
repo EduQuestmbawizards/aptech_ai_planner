@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../services/api';
-import { StudentDetail, Course } from '../../types';
+import { StudentDetail, Course, ClassTimetableRow } from '../../types';
+import { TimetableEditor } from '../../components/TimetableEditor';
 import {
   Users,
   Search,
@@ -24,6 +25,7 @@ import {
   Link as LinkIcon,
   Clock,
   Calendar,
+  Edit3,
 } from 'lucide-react';
 
 export const AdminStudentsPage: React.FC = () => {
@@ -64,8 +66,61 @@ export const AdminStudentsPage: React.FC = () => {
     tentative_exam_date: '',
     course_completion_date: '',
     class_timetable_note: '',
+    class_timetable: [] as ClassTimetableRow[],
   });
   const [excelFile, setExcelFile] = useState<File | null>(null);
+
+  // Edit Student Schedule / Timetable Modal State
+  const [editingStudent, setEditingStudent] = useState<StudentDetail | null>(null);
+  const [editLoading, setEditLoading] = useState(false);
+  const [editErrorMsg, setEditErrorMsg] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState({
+    tentative_exam_date: '',
+    course_completion_date: '',
+    unavailable_start_date: '',
+    unavailable_end_date: '',
+    class_timetable_note: '',
+    class_timetable: [] as ClassTimetableRow[],
+  });
+
+  const openEditModal = (st: StudentDetail) => {
+    setEditingStudent(st);
+    setEditErrorMsg(null);
+    setEditForm({
+      tentative_exam_date: st.tentative_exam_date || '',
+      course_completion_date: st.course_completion_date || '',
+      unavailable_start_date: st.unavailable_start_date || '',
+      unavailable_end_date: st.unavailable_end_date || '',
+      class_timetable_note: st.class_timetable_note || '',
+      class_timetable: st.class_timetable ? [...st.class_timetable] : [],
+    });
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingStudent) return;
+    setEditLoading(true);
+    setEditErrorMsg(null);
+    try {
+      const cleanedRows = editForm.class_timetable.filter(
+        (r) => r.us_day || r.india_day || r.availability || r.us_time || r.indian_time || r.topics
+      );
+      await api.patch(`/admin/students/${editingStudent.id}`, {
+        tentative_exam_date: editForm.tentative_exam_date || null,
+        course_completion_date: editForm.course_completion_date || null,
+        unavailable_start_date: editForm.unavailable_start_date || null,
+        unavailable_end_date: editForm.unavailable_end_date || null,
+        class_timetable_note: editForm.class_timetable_note.trim() || null,
+        class_timetable: cleanedRows,
+      });
+      setEditingStudent(null);
+      fetchStudents();
+    } catch (err: any) {
+      setEditErrorMsg(err.response?.data?.detail || 'Failed to update student schedule.');
+    } finally {
+      setEditLoading(false);
+    }
+  };
 
   const fetchStudents = async () => {
     try {
@@ -124,6 +179,9 @@ export const AdminStudentsPage: React.FC = () => {
         tentative_exam_date: formData.tentative_exam_date || undefined,
         course_completion_date: formData.course_completion_date || undefined,
         class_timetable_note: formData.class_timetable_note.trim() || undefined,
+        class_timetable: formData.class_timetable.filter(
+          (r) => r.us_day || r.india_day || r.availability || r.us_time || r.indian_time || r.topics
+        ),
       };
       const res = await api.post('/admin/students', payloadToSend);
       const studentId = res.data.student_id;
@@ -172,6 +230,7 @@ export const AdminStudentsPage: React.FC = () => {
         tentative_exam_date: '',
         course_completion_date: '',
         class_timetable_note: '',
+        class_timetable: [],
       });
       setExcelFile(null);
     } catch (err: any) {
@@ -393,6 +452,13 @@ export const AdminStudentsPage: React.FC = () => {
                         </button>
                       )}
                       <button
+                        onClick={() => openEditModal(st)}
+                        className="p-1.5 text-slate-600 hover:text-amber-700 rounded-md hover:bg-amber-50"
+                        title="Edit Exam Date, Completion & Timetable"
+                      >
+                        <Edit3 className="w-4 h-4 inline" />
+                      </button>
+                      <button
                         onClick={() => navigate(`/admin/profile-roadmap?studentId=${st.id}`)}
                         className="p-1.5 text-amber-600 hover:text-amber-800 rounded-md hover:bg-amber-50"
                         title="Manage Profile Building Roadmap & MoM"
@@ -468,7 +534,7 @@ export const AdminStudentsPage: React.FC = () => {
       {/* Add Student Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-slate-100 overflow-y-auto max-h-[92vh]">
+          <div className="bg-white rounded-2xl max-w-3xl w-full p-4 sm:p-6 shadow-2xl border border-slate-100 overflow-y-auto max-h-[92vh]">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <h2 className="text-base font-bold text-slate-900">Add New Student & Assign Course</h2>
               <button
@@ -922,9 +988,16 @@ export const AdminStudentsPage: React.FC = () => {
                   </div>
                 )}
 
+                <div className="pt-2 border-t border-amber-200/60">
+                  <TimetableEditor
+                    rows={formData.class_timetable}
+                    onChange={(rows) => setFormData({ ...formData, class_timetable: rows })}
+                  />
+                </div>
+
                 <div className="pt-1 border-t border-amber-200/60">
                   <label className="block text-[11px] font-semibold text-slate-700">
-                    Class Timetable / Timing Note (Optional)
+                    Additional Timetable / Timing Note (Optional)
                   </label>
                   <textarea
                     rows={3}
@@ -995,6 +1068,128 @@ export const AdminStudentsPage: React.FC = () => {
                   className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-xs font-semibold shadow-sm disabled:opacity-50"
                 >
                   {addLoading ? 'Creating & Sending Invite...' : 'Create & Issue Invitation'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Student Exam, Completion & Timetable Modal */}
+      {editingStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-3xl w-full p-4 sm:p-6 shadow-2xl border border-slate-100 overflow-y-auto max-h-[92vh]">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  Edit Commitments &amp; Timetable — {editingStudent.full_name}
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5 font-mono">
+                  {editingStudent.aptech_student_id} • {editingStudent.email}
+                </p>
+              </div>
+              <button
+                onClick={() => setEditingStudent(null)}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {editErrorMsg && (
+              <div className="mt-4 p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-lg flex items-start space-x-2">
+                <AlertCircle className="w-4 h-4 text-rose-600 mt-0.5 flex-shrink-0" />
+                <span>{editErrorMsg}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveEdit} className="space-y-4 mt-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">Tentative Exam Date</label>
+                  <input
+                    type="date"
+                    value={editForm.tentative_exam_date}
+                    onChange={(e) => setEditForm({ ...editForm, tentative_exam_date: e.target.value })}
+                    className="mt-1 w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-400 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">Course Completion Date</label>
+                  <input
+                    type="date"
+                    value={editForm.course_completion_date}
+                    onChange={(e) => setEditForm({ ...editForm, course_completion_date: e.target.value })}
+                    className="mt-1 w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-400 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">Unavailable From</label>
+                  <input
+                    type="date"
+                    value={editForm.unavailable_start_date}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setEditForm((prev) => ({
+                        ...prev,
+                        unavailable_start_date: val,
+                        unavailable_end_date:
+                          prev.unavailable_end_date && val && prev.unavailable_end_date < val
+                            ? val
+                            : prev.unavailable_end_date,
+                      }));
+                    }}
+                    className="mt-1 w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-400 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">Unavailable Until</label>
+                  <input
+                    type="date"
+                    value={editForm.unavailable_end_date}
+                    min={editForm.unavailable_start_date || undefined}
+                    onChange={(e) => setEditForm({ ...editForm, unavailable_end_date: e.target.value })}
+                    className="mt-1 w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-400 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="p-3.5 bg-amber-50/60 border border-amber-200/80 rounded-xl space-y-3">
+                <TimetableEditor
+                  rows={editForm.class_timetable}
+                  onChange={(rows) => setEditForm({ ...editForm, class_timetable: rows })}
+                />
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700">
+                    Additional Timetable Note (Optional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={editForm.class_timetable_note}
+                    onChange={(e) => setEditForm({ ...editForm, class_timetable_note: e.target.value })}
+                    placeholder="Optional notes or timezone instructions..."
+                    className="mt-1 w-full text-xs px-3 py-2 border border-slate-300 bg-white rounded-lg focus:ring-2 focus:ring-amber-400 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex justify-end space-x-3">
+                <button
+                  type="button"
+                  onClick={() => setEditingStudent(null)}
+                  className="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editLoading}
+                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-amber-300 rounded-lg text-xs font-bold shadow-sm disabled:opacity-50"
+                >
+                  {editLoading ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </form>

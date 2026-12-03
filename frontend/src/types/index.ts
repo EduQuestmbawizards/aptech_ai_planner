@@ -25,6 +25,15 @@ export interface User {
   profile_end_date?: string;
 }
 
+export interface ClassTimetableRow {
+  us_day: string;
+  india_day: string;
+  availability: string;
+  us_time: string;
+  indian_time: string;
+  topics: string;
+}
+
 export interface StudentDetail {
   id: string;
   user_id: string;
@@ -45,6 +54,12 @@ export interface StudentDetail {
   profile_timeline?: string | null;
   profile_start_date?: string | null;
   profile_end_date?: string | null;
+  tentative_exam_date?: string | null;
+  course_completion_date?: string | null;
+  unavailable_start_date?: string | null;
+  unavailable_end_date?: string | null;
+  class_timetable_note?: string | null;
+  class_timetable?: ClassTimetableRow[];
   invitation_token?: string | null;
   activation_url?: string | null;
 }
@@ -378,6 +393,7 @@ export interface StudyPlan {
   unavailable_start_date?: string | null;
   unavailable_end_date?: string | null;
   class_timetable_note?: string | null;
+  class_timetable?: ClassTimetableRow[];
   milestones: Milestone[];
   created_at: string;
   tasks?: StudyTask[];

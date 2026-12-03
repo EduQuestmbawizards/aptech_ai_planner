@@ -63,6 +63,7 @@ def _ensure_all_schema_columns():
                 ("tentative_exam_date", "DATE"),
                 ("course_completion_date", "DATE"),
                 ("class_timetable_note", "TEXT"),
+                ("class_timetable", "JSON" if is_pg else "TEXT"),
             ],
             "users": [
                 ("is_suspended", "BOOLEAN NOT NULL DEFAULT FALSE"),

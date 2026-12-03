@@ -2,6 +2,14 @@ from typing import Optional, List
 from datetime import datetime, date
 from pydantic import BaseModel, EmailStr, ConfigDict
 
+class ClassTimetableRow(BaseModel):
+    us_day: str = ""
+    india_day: str = ""
+    availability: str = ""
+    us_time: str = ""
+    indian_time: str = ""
+    topics: str = ""
+
 class StudentCreateRequest(BaseModel):
     full_name: str
     email: EmailStr
@@ -20,6 +28,7 @@ class StudentCreateRequest(BaseModel):
     tentative_exam_date: Optional[date] = None
     course_completion_date: Optional[date] = None
     class_timetable_note: Optional[str] = None
+    class_timetable: Optional[List[ClassTimetableRow]] = None
 
 class StudentUpdateRequest(BaseModel):
     full_name: Optional[str] = None
@@ -34,6 +43,7 @@ class StudentUpdateRequest(BaseModel):
     tentative_exam_date: Optional[date] = None
     course_completion_date: Optional[date] = None
     class_timetable_note: Optional[str] = None
+    class_timetable: Optional[List[ClassTimetableRow]] = None
 
 class StudentStatusUpdateRequest(BaseModel):
     is_active: Optional[bool] = None

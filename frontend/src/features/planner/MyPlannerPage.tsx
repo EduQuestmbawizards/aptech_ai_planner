@@ -492,15 +492,48 @@ export const MyPlannerPage: React.FC = () => {
           </div>
         </div>
 
-        {plan.class_timetable_note && plan.class_timetable_note.trim() && (
-          <div className="mt-3 pt-3 border-t border-white/10">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1.5 flex items-center gap-1.5">
+        {((plan.class_timetable && plan.class_timetable.length > 0) ||
+          (plan.class_timetable_note && plan.class_timetable_note.trim())) && (
+          <div className="mt-3 pt-3 border-t border-white/10 space-y-2.5">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
               <span>Class Timetable &amp; Schedule</span>
             </div>
-            <div className="bg-white/5 rounded-xl p-3 border border-white/10 text-xs text-slate-100 font-medium whitespace-pre-line leading-relaxed">
-              {plan.class_timetable_note}
-            </div>
+
+            {plan.class_timetable && plan.class_timetable.length > 0 && (
+              <div className="overflow-x-auto rounded-xl border border-white/15 bg-slate-950/60">
+                <table className="w-full text-left text-xs min-w-[660px]">
+                  <thead className="bg-white/10 text-amber-300 font-bold uppercase text-[10px] tracking-wider border-b border-white/10">
+                    <tr>
+                      <th className="py-2.5 px-3">US Day (CST)</th>
+                      <th className="py-2.5 px-3">India Day (IST)</th>
+                      <th className="py-2.5 px-3">Availability</th>
+                      <th className="py-2.5 px-3">US Time</th>
+                      <th className="py-2.5 px-3">Indian Time</th>
+                      <th className="py-2.5 px-3">Topics / Subject</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/10 text-slate-100">
+                    {plan.class_timetable.map((row, idx) => (
+                      <tr key={idx} className="hover:bg-white/5">
+                        <td className="py-2 px-3 font-bold text-white whitespace-nowrap">{row.us_day || '—'}</td>
+                        <td className="py-2 px-3 text-slate-200">{row.india_day || '—'}</td>
+                        <td className="py-2 px-3 text-emerald-300 font-semibold whitespace-nowrap">{row.availability || '—'}</td>
+                        <td className="py-2 px-3 text-sky-300 font-mono text-[11px] whitespace-nowrap">{row.us_time || '—'}</td>
+                        <td className="py-2 px-3 text-amber-300 font-mono text-[11px] whitespace-nowrap">{row.indian_time || '—'}</td>
+                        <td className="py-2 px-3 font-semibold text-white">{row.topics || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {plan.class_timetable_note && plan.class_timetable_note.trim() && (
+              <div className="bg-white/5 rounded-xl p-3 border border-white/10 text-xs text-slate-100 font-medium whitespace-pre-line leading-relaxed">
+                {plan.class_timetable_note}
+              </div>
+            )}
           </div>
         )}
       </div>

@@ -120,6 +120,7 @@ def serialize_study_plan(plan: StudyPlan, include_tasks: bool = False, apply_tri
         unavailable_start_date=plan.student.unavailable_start_date if plan.student else None,
         unavailable_end_date=plan.student.unavailable_end_date if plan.student else None,
         class_timetable_note=plan.student.class_timetable_note if plan.student else None,
+        class_timetable=(plan.student.class_timetable or []) if plan.student else [],
         milestones=milestones_schemas,
         created_at=plan.created_at,
     )

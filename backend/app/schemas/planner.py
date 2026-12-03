@@ -126,6 +126,7 @@ class StudyPlanResponse(BaseModel):
     unavailable_start_date: Optional[date] = None
     unavailable_end_date: Optional[date] = None
     class_timetable_note: Optional[str] = None
+    class_timetable: List[dict] = []
     milestones: List[MilestoneSchema] = []
     created_at: datetime
 

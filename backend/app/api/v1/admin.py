@@ -237,6 +237,12 @@ def list_students(
                 "profile_timeline": getattr(p, "profile_timeline", None),
                 "profile_start_date": getattr(p, "profile_start_date", None),
                 "profile_end_date": getattr(p, "profile_end_date", None),
+                "tentative_exam_date": p.tentative_exam_date.isoformat() if getattr(p, "tentative_exam_date", None) else None,
+                "course_completion_date": p.course_completion_date.isoformat() if getattr(p, "course_completion_date", None) else None,
+                "unavailable_start_date": p.unavailable_start_date.isoformat() if getattr(p, "unavailable_start_date", None) else None,
+                "unavailable_end_date": p.unavailable_end_date.isoformat() if getattr(p, "unavailable_end_date", None) else None,
+                "class_timetable_note": getattr(p, "class_timetable_note", None),
+                "class_timetable": getattr(p, "class_timetable", None) or [],
             })
 
         return {"total": total, "items": results}
@@ -308,6 +314,7 @@ def create_student(
         tentative_exam_date=payload.tentative_exam_date,
         course_completion_date=payload.course_completion_date,
         class_timetable_note=payload.class_timetable_note,
+        class_timetable=[r.model_dump() for r in payload.class_timetable] if payload.class_timetable else [],
     )
     db.add(student)
     db.flush()
@@ -363,6 +370,61 @@ def create_student(
         "student_id": student.id,
         "invitation_token": token_str,
         "activation_url": activation_url
+    }
+
+
+@router.patch("/students/{student_id}")
+def update_student_schedule(
+    student_id: str,
+    payload: StudentUpdateRequest,
+    admin_user: User = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    """Update student's tentative exam date, course completion target, unavailability dates, and class timetable."""
+    student = db.query(StudentProfile).filter(StudentProfile.id == student_id).first()
+    if not student:
+        raise HTTPException(status_code=404, detail="Student profile not found.")
+
+    if payload.unavailable_start_date and payload.unavailable_end_date:
+        if payload.unavailable_end_date < payload.unavailable_start_date:
+            raise HTTPException(
+                status_code=400,
+                detail="Unavailable end date cannot be earlier than unavailable start date."
+            )
+
+    fields_set = payload.model_fields_set
+    if "full_name" in fields_set and payload.full_name and student.user:
+        student.user.full_name = payload.full_name.strip()
+    if "phone" in fields_set:
+        student.phone = payload.phone
+    if "tentative_exam_date" in fields_set:
+        student.tentative_exam_date = payload.tentative_exam_date
+    if "course_completion_date" in fields_set:
+        student.course_completion_date = payload.course_completion_date
+    if "unavailable_start_date" in fields_set:
+        student.unavailable_start_date = payload.unavailable_start_date
+    if "unavailable_end_date" in fields_set:
+        student.unavailable_end_date = payload.unavailable_end_date
+    if "class_timetable_note" in fields_set:
+        student.class_timetable_note = payload.class_timetable_note
+    if "class_timetable" in fields_set:
+        student.class_timetable = [r.model_dump() for r in (payload.class_timetable or [])]
+
+    audit = AuditLog(
+        actor_id=admin_user.id,
+        action="ADMIN_UPDATE_STUDENT_SCHEDULE",
+        resource_type="STUDENT",
+        resource_id=student.id,
+        details={"student_email": student.user.email if student.user else None}
+    )
+    db.add(audit)
+    db.commit()
+    db.refresh(student)
+
+    return {
+        "success": True,
+        "message": "Student exam dates and class timetable updated successfully.",
+        "student_id": student.id,
     }
 
 @router.patch("/students/{student_id}/upgrade-access")
