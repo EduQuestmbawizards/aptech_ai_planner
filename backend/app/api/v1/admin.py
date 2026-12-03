@@ -276,6 +276,13 @@ def create_student(
     elif track_type in {"COURSE", "BOTH"}:
         raise HTTPException(status_code=400, detail="Course selection is required for Course and Both tracks.")
 
+    if payload.unavailable_start_date and payload.unavailable_end_date:
+        if payload.unavailable_end_date < payload.unavailable_start_date:
+            raise HTTPException(
+                status_code=400,
+                detail="Unavailable end date cannot be earlier than unavailable start date."
+            )
+
     # Create user with no password hash (pending invitation activation)
     user = User(
         email=payload.email.lower().strip(),
@@ -296,6 +303,8 @@ def create_student(
         profile_timeline=payload.profile_timeline,
         profile_start_date=payload.profile_start_date,
         profile_end_date=payload.profile_end_date,
+        unavailable_start_date=payload.unavailable_start_date,
+        unavailable_end_date=payload.unavailable_end_date,
     )
     db.add(student)
     db.flush()

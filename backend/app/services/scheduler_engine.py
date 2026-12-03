@@ -1,7 +1,7 @@
 import math
 import logging
 from datetime import date, timedelta
-from typing import List, Dict, Any, Tuple
+from typing import List, Dict, Any, Tuple, Optional
 from sqlalchemy.orm import Session
 from app.models.course import Course, CourseModule, CourseTopic
 from app.models.planner import StudyPlan, StudyPlanVersion, StudyTask, StudyPlanMilestone, TaskStatus, TaskType
@@ -21,13 +21,52 @@ DAY_MAP = {
 
 class SchedulerEngine:
     @staticmethod
-    def get_available_study_dates(start: date, end: date, available_days: List[str]) -> List[date]:
+    def _is_unavailable(
+        d: date,
+        unavailable_start: Optional[date] = None,
+        unavailable_end: Optional[date] = None,
+    ) -> bool:
+        if unavailable_start and unavailable_end:
+            return unavailable_start <= d <= unavailable_end
+        if unavailable_start:
+            return d == unavailable_start
+        if unavailable_end:
+            return d == unavailable_end
+        return False
+
+    @staticmethod
+    def _next_valid_study_date(
+        start_from: date,
+        allowed_days_set: set,
+        unavailable_start: Optional[date] = None,
+        unavailable_end: Optional[date] = None,
+    ) -> date:
+        curr = start_from
+        # Guard against infinite loops if allowed_days_set is empty
+        effective_days = allowed_days_set or set(DAY_MAP.values())
+        for _ in range(1500):
+            if (
+                DAY_MAP[curr.weekday()] in effective_days
+                and not SchedulerEngine._is_unavailable(curr, unavailable_start, unavailable_end)
+            ):
+                return curr
+            curr += timedelta(days=1)
+        return curr
+
+    @staticmethod
+    def get_available_study_dates(
+        start: date,
+        end: date,
+        available_days: List[str],
+        unavailable_start: Optional[date] = None,
+        unavailable_end: Optional[date] = None,
+    ) -> List[date]:
         allowed_days_set = {d.upper() for d in available_days}
         curr = start
         valid_dates = []
         while curr <= end:
             day_name = DAY_MAP[curr.weekday()]
-            if day_name in allowed_days_set:
+            if day_name in allowed_days_set and not SchedulerEngine._is_unavailable(curr, unavailable_start, unavailable_end):
                 valid_dates.append(curr)
             curr += timedelta(days=1)
         return valid_dates
@@ -38,9 +77,13 @@ class SchedulerEngine:
         start: date,
         target_date: date,
         daily_hours: float,
-        available_days: List[str]
+        available_days: List[str],
+        unavailable_start: Optional[date] = None,
+        unavailable_end: Optional[date] = None,
     ) -> CapacityFeasibilityResponse:
-        available_dates = SchedulerEngine.get_available_study_dates(start, target_date, available_days)
+        available_dates = SchedulerEngine.get_available_study_dates(
+            start, target_date, available_days, unavailable_start, unavailable_end
+        )
         total_available_slots = len(available_dates)
         total_capacity_hours = total_available_slots * daily_hours
 
@@ -93,7 +136,9 @@ class SchedulerEngine:
         daily_hours: float,
         available_days: List[str],
         known_topics: List[str] = None,
-        weak_topics: List[str] = None
+        weak_topics: List[str] = None,
+        unavailable_start: Optional[date] = None,
+        unavailable_end: Optional[date] = None,
     ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
         """
         Distributes syllabus topics deterministically across available study dates.
@@ -101,11 +146,18 @@ class SchedulerEngine:
         """
         known_set = set(known_topics or [])
         weak_set = set(weak_topics or [])
-        available_dates = SchedulerEngine.get_available_study_dates(start, target_date, available_days)
+        allowed_days_set = {d.upper() for d in available_days} or set(DAY_MAP.values())
+        available_dates = SchedulerEngine.get_available_study_dates(
+            start, target_date, available_days, unavailable_start, unavailable_end
+        )
 
         if not available_dates:
-            # Fallback to daily dates if no matching days selected
-            available_dates = [start + timedelta(days=i) for i in range((target_date - start).days + 1)]
+            # Fallback to next valid working day if the entire window was unavailable
+            available_dates = [
+                SchedulerEngine._next_valid_study_date(
+                    start, allowed_days_set, unavailable_start, unavailable_end
+                )
+            ]
 
         date_idx = 0
         total_dates = len(available_dates)
@@ -149,8 +201,13 @@ class SchedulerEngine:
                     if date_idx < total_dates:
                         current_date = available_dates[date_idx]
                     else:
-                        # Append forward
-                        current_date = current_date + timedelta(days=1)
+                        # Append forward to next valid working day outside any blackout window
+                        current_date = SchedulerEngine._next_valid_study_date(
+                            current_date + timedelta(days=1),
+                            allowed_days_set,
+                            unavailable_start,
+                            unavailable_end,
+                        )
                     current_day_allocated_hours = 0.0
                     slot_capacity = daily_hours
 
@@ -178,7 +235,12 @@ class SchedulerEngine:
             if date_idx < total_dates:
                 current_date = available_dates[date_idx]
             else:
-                current_date = current_date + timedelta(days=1)
+                current_date = SchedulerEngine._next_valid_study_date(
+                    current_date + timedelta(days=1),
+                    allowed_days_set,
+                    unavailable_start,
+                    unavailable_end,
+                )
             current_day_allocated_hours = min(daily_hours, 2.0)
 
             is_economics = any(k in (course.name or "").lower() for k in ["economic", "ap micro", "ap macro", "ap-econ"])
@@ -254,19 +316,16 @@ class SchedulerEngine:
 
         # Available future dates starting from tomorrow or today
         allowed_days_set = {d.upper() for d in available_days} if available_days else set(DAY_MAP.values())
+        unavail_start = plan.student.unavailable_start_date if plan.student else None
+        unavail_end = plan.student.unavailable_end_date if plan.student else None
         next_date = today
         rescheduled_count = 0
 
         for task in overdue_tasks:
             task.status = TaskStatus.RESCHEDULED.value
-            
-            # Find next valid day
-            while True:
-                day_name = DAY_MAP[next_date.weekday()]
-                if day_name in allowed_days_set:
-                    break
-                next_date += timedelta(days=1)
-
+            next_date = SchedulerEngine._next_valid_study_date(
+                next_date, allowed_days_set, unavail_start, unavail_end
+            )
             task.scheduled_date = next_date
             rescheduled_count += 1
             next_date += timedelta(days=1)
@@ -332,12 +391,16 @@ class SchedulerEngine:
         )
 
         # Determine whether to spread remaining hours evenly across the target date window
+        unavail_start = plan.student.unavailable_start_date if plan.student else None
+        unavail_end = plan.student.unavailable_end_date if plan.student else None
         remaining_hours = round(sum((t.estimated_duration_hours or 0.0) for t in incomplete_tasks), 2)
         effective_target = new_target_date or plan.target_completion_date
         available_dates = SchedulerEngine.get_available_study_dates(
             today,
             max(today, effective_target),
             list(allowed_days_set),
+            unavail_start,
+            unavail_end,
         )
 
         use_even_spread = False
@@ -451,16 +514,17 @@ class SchedulerEngine:
             plan.target_completion_date = max(effective_target, curr_date)
         else:
             # Standard pack from today at up to daily_hours per allowed day
-            while DAY_MAP[curr_date.weekday()] not in allowed_days_set:
-                curr_date += timedelta(days=1)
+            curr_date = SchedulerEngine._next_valid_study_date(
+                curr_date, allowed_days_set, unavail_start, unavail_end
+            )
 
             day_hours_accum = 0.0
             for idx, task in enumerate(normalized_tasks):
                 task_hrs = task.estimated_duration_hours or 2.0
                 if day_hours_accum + task_hrs > daily_hours + 0.01 and day_hours_accum > 0:
-                    curr_date += timedelta(days=1)
-                    while DAY_MAP[curr_date.weekday()] not in allowed_days_set:
-                        curr_date += timedelta(days=1)
+                    curr_date = SchedulerEngine._next_valid_study_date(
+                        curr_date + timedelta(days=1), allowed_days_set, unavail_start, unavail_end
+                    )
                     day_hours_accum = 0.0
 
                 task.scheduled_date = curr_date
@@ -497,15 +561,17 @@ class SchedulerEngine:
         new_available_days: List[str],
         new_daily_hours: float,
         start_from: date = None,
+        unavailable_start: Optional[date] = None,
+        unavailable_end: Optional[date] = None,
     ) -> date:
         """Simulates when remaining uncompleted tasks would finish under new days & daily hours."""
         today = start_from or date.today()
         allowed_days_set = {d.upper() for d in new_available_days} or set(DAY_MAP.values())
         daily_hours = new_daily_hours or 2.0
 
-        curr_date = today
-        while DAY_MAP[curr_date.weekday()] not in allowed_days_set:
-            curr_date += timedelta(days=1)
+        curr_date = SchedulerEngine._next_valid_study_date(
+            today, allowed_days_set, unavailable_start, unavailable_end
+        )
 
         if not incomplete_tasks:
             return curr_date
@@ -531,9 +597,9 @@ class SchedulerEngine:
 
             for chunk_hrs in chunks:
                 if day_hours_accum + chunk_hrs > daily_hours + 0.01 and day_hours_accum > 0:
-                    curr_date += timedelta(days=1)
-                    while DAY_MAP[curr_date.weekday()] not in allowed_days_set:
-                        curr_date += timedelta(days=1)
+                    curr_date = SchedulerEngine._next_valid_study_date(
+                        curr_date + timedelta(days=1), allowed_days_set, unavailable_start, unavailable_end
+                    )
                     day_hours_accum = 0.0
                 day_hours_accum += chunk_hrs
 

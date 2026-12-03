@@ -58,6 +58,8 @@ def _ensure_all_schema_columns():
                 ("profile_timeline", "VARCHAR(128)"),
                 ("profile_start_date", "VARCHAR(64)"),
                 ("profile_end_date", "VARCHAR(64)"),
+                ("unavailable_start_date", "DATE"),
+                ("unavailable_end_date", "DATE"),
             ],
             "users": [
                 ("is_suspended", "BOOLEAN NOT NULL DEFAULT FALSE"),

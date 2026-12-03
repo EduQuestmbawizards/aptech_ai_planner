@@ -15,6 +15,8 @@ class StudentCreateRequest(BaseModel):
     profile_timeline: Optional[str] = None # e.g. "November 2026 to December 2027"
     profile_start_date: Optional[str] = None
     profile_end_date: Optional[str] = None
+    unavailable_start_date: Optional[date] = None
+    unavailable_end_date: Optional[date] = None
 
 class StudentUpdateRequest(BaseModel):
     full_name: Optional[str] = None
@@ -24,6 +26,8 @@ class StudentUpdateRequest(BaseModel):
     profile_timeline: Optional[str] = None
     profile_start_date: Optional[str] = None
     profile_end_date: Optional[str] = None
+    unavailable_start_date: Optional[date] = None
+    unavailable_end_date: Optional[date] = None
 
 class StudentStatusUpdateRequest(BaseModel):
     is_active: Optional[bool] = None

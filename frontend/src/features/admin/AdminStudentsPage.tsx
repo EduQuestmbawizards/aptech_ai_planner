@@ -59,6 +59,8 @@ export const AdminStudentsPage: React.FC = () => {
     profile_timeline: '',
     profile_start_date: '',
     profile_end_date: '',
+    unavailable_start_date: '',
+    unavailable_end_date: '',
   });
   const [excelFile, setExcelFile] = useState<File | null>(null);
 
@@ -114,6 +116,8 @@ export const AdminStudentsPage: React.FC = () => {
         profile_timeline: computedTimeline,
         profile_start_date: formData.profile_start_date || undefined,
         profile_end_date: formData.profile_end_date || undefined,
+        unavailable_start_date: formData.unavailable_start_date || undefined,
+        unavailable_end_date: formData.unavailable_end_date || undefined,
       };
       const res = await api.post('/admin/students', payloadToSend);
       const studentId = res.data.student_id;
@@ -157,6 +161,8 @@ export const AdminStudentsPage: React.FC = () => {
         profile_timeline: '',
         profile_start_date: '',
         profile_end_date: '',
+        unavailable_start_date: '',
+        unavailable_end_date: '',
       });
       setExcelFile(null);
     } catch (err: any) {
@@ -828,6 +834,48 @@ export const AdminStudentsPage: React.FC = () => {
                   )}
                 </div>
               )}
+
+              {/* Planned Unavailability / Leave Window */}
+              <div className="p-3.5 bg-amber-50/70 border border-amber-200/80 rounded-xl space-y-2.5">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-amber-950">
+                  <Calendar className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                  <span>Student Unavailability / Leave Dates (Optional)</span>
+                </div>
+                <p className="text-[11px] text-amber-900/80 leading-relaxed">
+                  Agar student beech me kuch din ya 1 week available nahi rahega, to yahan start &amp; end date select karein. Un dates par koi class assign nahi hogi aur topics aage working days par shift ho jayenge.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700">Unavailable From</label>
+                    <input
+                      type="date"
+                      value={formData.unavailable_start_date}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setFormData((prev) => ({
+                          ...prev,
+                          unavailable_start_date: val,
+                          unavailable_end_date:
+                            prev.unavailable_end_date && val && prev.unavailable_end_date < val
+                              ? val
+                              : prev.unavailable_end_date,
+                        }));
+                      }}
+                      className="mt-1 w-full text-xs px-3 py-2 border border-slate-300 bg-white rounded-lg focus:ring-2 focus:ring-amber-400 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700">Unavailable Until</label>
+                    <input
+                      type="date"
+                      value={formData.unavailable_end_date}
+                      min={formData.unavailable_start_date || undefined}
+                      onChange={(e) => setFormData({ ...formData, unavailable_end_date: e.target.value })}
+                      className="mt-1 w-full text-xs px-3 py-2 border border-slate-300 bg-white rounded-lg focus:ring-2 focus:ring-amber-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>

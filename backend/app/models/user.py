@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 from enum import Enum
-from sqlalchemy import Column, String, Boolean, DateTime, ForeignKey, Text
+from sqlalchemy import Column, String, Boolean, DateTime, Date, ForeignKey, Text
 from sqlalchemy.orm import relationship
 from app.core.database import Base
 
@@ -43,6 +43,8 @@ class StudentProfile(Base):
     profile_timeline = Column(String(128), nullable=True)
     profile_start_date = Column(String(64), nullable=True)
     profile_end_date = Column(String(64), nullable=True)
+    unavailable_start_date = Column(Date, nullable=True)
+    unavailable_end_date = Column(Date, nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 

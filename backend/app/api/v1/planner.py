@@ -71,6 +71,8 @@ def serialize_study_plan(plan: StudyPlan, include_tasks: bool = False, apply_tri
         target_date=max(plan.target_completion_date, feasibility_start),
         daily_hours=daily_hours,
         available_days=available_days,
+        unavailable_start=plan.student.unavailable_start_date if plan.student else None,
+        unavailable_end=plan.student.unavailable_end_date if plan.student else None,
     )
 
     milestones_schemas = [
@@ -174,7 +176,9 @@ def preview_plan_feasibility(
         start=start,
         target_date=payload.target_completion_date,
         daily_hours=payload.daily_study_hours,
-        available_days=payload.available_days
+        available_days=payload.available_days,
+        unavailable_start=student.unavailable_start_date,
+        unavailable_end=student.unavailable_end_date,
     )
     return feasibility
 
@@ -301,6 +305,8 @@ def adjust_plan_schedule(
             new_available_days=req_days,
             new_daily_hours=req_daily_hours,
             start_from=date.today(),
+            unavailable_start=student.unavailable_start_date,
+            unavailable_end=student.unavailable_end_date,
         )
         effective_target = max(req_target_date, date.today())
         feasibility = SchedulerEngine.calculate_capacity_feasibility(
@@ -309,6 +315,8 @@ def adjust_plan_schedule(
             target_date=effective_target,
             daily_hours=req_daily_hours,
             available_days=req_days,
+            unavailable_start=student.unavailable_start_date,
+            unavailable_end=student.unavailable_end_date,
         )
 
         # Always assign a fresh dict so SQLAlchemy detects JSON column mutation

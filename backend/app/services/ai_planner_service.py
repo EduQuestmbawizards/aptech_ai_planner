@@ -5,6 +5,7 @@ from typing import List, Dict, Any, Tuple
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.course import Course
+from app.models.user import StudentProfile
 from app.models.planner import StudyPlan, PlannerPreference, StudyTask, StudyPlanMilestone, TaskStatus, TaskType
 from app.models.logs import AIUsageLog
 from app.services.scheduler_engine import SchedulerEngine
@@ -36,6 +37,10 @@ class AIPlannerService:
         start_date = req.start_date or date.today()
         target_date = req.target_completion_date
 
+        student_profile = db.query(StudentProfile).filter(StudentProfile.id == student_id).first()
+        unavail_start = student_profile.unavailable_start_date if student_profile else None
+        unavail_end = student_profile.unavailable_end_date if student_profile else None
+
         # Generate deterministic foundation first (ensures 100% syllabus coverage, zero hallucinated modules/hours)
         tasks_data, milestones_data = SchedulerEngine.generate_deterministic_tasks(
             db=db,
@@ -45,7 +50,9 @@ class AIPlannerService:
             daily_hours=req.daily_study_hours,
             available_days=req.available_days,
             known_topics=req.known_topics,
-            weak_topics=req.weak_topics
+            weak_topics=req.weak_topics,
+            unavailable_start=unavail_start,
+            unavailable_end=unavail_end,
         )
 
         generation_source = "DETERMINISTIC"
