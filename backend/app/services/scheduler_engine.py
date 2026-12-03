@@ -170,38 +170,42 @@ class SchedulerEngine:
         # Fetch modules and topics in strict order
         modules = sorted(course.modules, key=lambda m: m.order_index)
         all_topics = []
+        topic_hours_list = []
         for m in modules:
             topics = sorted(m.topics, key=lambda t: t.order_index)
             for t in topics:
+                h = float(t.estimated_hours)
+                if t.topic_code in known_set:
+                    h = max(2.0, h * 0.5)
+                elif t.topic_code in weak_set:
+                    h = h * 1.2
                 all_topics.append((m, t))
+                topic_hours_list.append(h)
+
+        # Ensure all tasks fit within [start, target_date] without spilling past target_date
+        total_topic_hours = sum(topic_hours_list)
+        effective_daily_hours = float(daily_hours)
+        if total_dates > 0 and total_topic_hours > (total_dates * effective_daily_hours + 0.01):
+            effective_daily_hours = max(
+                effective_daily_hours,
+                math.ceil((total_topic_hours / total_dates) * 4) / 4,
+            )
 
         task_order = 1
-        current_week = 1
-        week_start_date = start
 
-        for mod, top in all_topics:
-            hours = top.estimated_hours
-            if top.topic_code in known_set:
-                # Fast track if student already knows topic
-                hours = max(2.0, hours * 0.5)
-            elif top.topic_code in weak_set:
-                # Give 20% extra time for flagged difficult topics
-                hours = hours * 1.2
+        for (mod, top), hours in zip(all_topics, topic_hours_list):
+            remaining_topic_hours = round(hours, 2)
+            topic_chunks: List[Dict[str, Any]] = []
 
-            # Break large topics into chunks fitting within daily study limit
-            remaining_topic_hours = hours
-            chunk_num = 1
-            total_chunks = max(1, math.ceil(hours / daily_hours))
-
-            while remaining_topic_hours > 0:
-                slot_capacity = daily_hours - current_day_allocated_hours
-                if slot_capacity <= 0.5:
+            while remaining_topic_hours > 0.01:
+                slot_capacity = round(effective_daily_hours - current_day_allocated_hours, 2)
+                if slot_capacity < 0.25:
                     # Move to next available study date
                     date_idx += 1
                     if date_idx < total_dates:
                         current_date = available_dates[date_idx]
                     else:
-                        # Append forward to next valid working day outside any blackout window
+                        # Append forward only if total_dates was exhausted
                         current_date = SchedulerEngine._next_valid_study_date(
                             current_date + timedelta(days=1),
                             allowed_days_set,
@@ -209,17 +213,15 @@ class SchedulerEngine:
                             unavailable_end,
                         )
                     current_day_allocated_hours = 0.0
-                    slot_capacity = daily_hours
+                    slot_capacity = effective_daily_hours
 
-                chunk_hours = min(remaining_topic_hours, slot_capacity)
-                remaining_topic_hours -= chunk_hours
-                current_day_allocated_hours += chunk_hours
+                chunk_hours = round(min(remaining_topic_hours, slot_capacity), 2)
+                remaining_topic_hours = round(remaining_topic_hours - chunk_hours, 2)
+                current_day_allocated_hours = round(current_day_allocated_hours + chunk_hours, 2)
 
-                title = f"{top.title}" if total_chunks == 1 else f"{top.title} (Part {chunk_num}/{total_chunks})"
-                tasks.append({
+                topic_chunks.append({
                     "topic_id": top.id,
                     "topic_code": top.topic_code,
-                    "title": title,
                     "description": top.description or f"Complete official curriculum for {top.title}",
                     "scheduled_date": current_date,
                     "estimated_duration_hours": round(chunk_hours, 1),
@@ -228,41 +230,15 @@ class SchedulerEngine:
                     "order_index": task_order
                 })
                 task_order += 1
-                chunk_num += 1
 
-            # Insert a practice exercise task after each topic
-            date_idx += 1
-            if date_idx < total_dates:
-                current_date = available_dates[date_idx]
-            else:
-                current_date = SchedulerEngine._next_valid_study_date(
-                    current_date + timedelta(days=1),
-                    allowed_days_set,
-                    unavailable_start,
-                    unavailable_end,
+            total_chunks = len(topic_chunks)
+            for idx, chunk in enumerate(topic_chunks):
+                chunk["title"] = (
+                    f"{top.title}"
+                    if total_chunks == 1
+                    else f"{top.title} (Part {idx + 1}/{total_chunks})"
                 )
-            current_day_allocated_hours = min(daily_hours, 2.0)
-
-            is_economics = any(k in (course.name or "").lower() for k in ["economic", "ap micro", "ap macro", "ap-econ"])
-            practice_title = f"Practice & Problem Set (FRQ): {top.title}" if is_economics else f"Hands-on Lab & Practice: {top.title}"
-            practice_desc = (
-                f"Solve AP-style multiple-choice questions, Free-Response Questions (FRQ), and graphical analysis for {top.title}."
-                if is_economics
-                else f"Complete hands-on coding exercises and laboratory assignments for {top.title}."
-            )
-
-            tasks.append({
-                "topic_id": top.id,
-                "topic_code": top.topic_code,
-                "title": practice_title,
-                "description": practice_desc,
-                "scheduled_date": current_date,
-                "estimated_duration_hours": round(current_day_allocated_hours, 1),
-                "task_type": TaskType.PRACTICE.value,
-                "status": TaskStatus.NOT_STARTED.value,
-                "order_index": task_order
-            })
-            task_order += 1
+                tasks.append(chunk)
 
         # Add Module Milestone & Revision for each module
         module_week = 1
