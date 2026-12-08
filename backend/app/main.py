@@ -151,6 +151,30 @@ def _ensure_all_schema_columns():
                         logger.info(f"Added column '{col_name}' to {table}.")
                     except Exception as col_err:
                         logger.warning(f"Notice migrating {table}.{col_name}: {col_err}")
+
+        # Generic pass: ensure every column defined on every SQLAlchemy model exists in DB
+        inspector = inspect(engine)
+        table_names = set(inspector.get_table_names())
+        for table_name, table_obj in Base.metadata.tables.items():
+            if table_name not in table_names:
+                continue
+            try:
+                existing_cols = {col["name"] for col in inspector.get_columns(table_name)}
+            except Exception as insp_err:
+                logger.warning(f"Failed to inspect columns for table {table_name}: {insp_err}")
+                continue
+
+            for col in table_obj.columns:
+                if col.name not in existing_cols:
+                    try:
+                        col_type = col.type.compile(dialect=engine.dialect)
+                        default_clause = " DEFAULT CURRENT_TIMESTAMP" if col.name in ("created_at", "updated_at") else ""
+                        stmt = f"ALTER TABLE {table_name} ADD COLUMN {col.name} {col_type}{default_clause}"
+                        with engine.begin() as conn:
+                            conn.execute(text(stmt))
+                        logger.info(f"Added missing model column '{col.name}' ({col_type}) to {table_name}.")
+                    except Exception as col_err:
+                        logger.warning(f"Notice migrating {table_name}.{col.name}: {col_err}")
     except Exception as e:
         logger.warning(f"Schema column migration notice: {str(e)}")
 
