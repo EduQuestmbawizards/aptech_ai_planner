@@ -159,7 +159,8 @@ def _ensure_all_schema_columns():
             if table_name not in table_names:
                 continue
             try:
-                existing_cols = {col["name"] for col in inspector.get_columns(table_name)}
+                db_col_infos = inspector.get_columns(table_name)
+                existing_cols = {col["name"] for col in db_col_infos}
             except Exception as insp_err:
                 logger.warning(f"Failed to inspect columns for table {table_name}: {insp_err}")
                 continue
@@ -175,6 +176,27 @@ def _ensure_all_schema_columns():
                         logger.info(f"Added missing model column '{col.name}' ({col_type}) to {table_name}.")
                     except Exception as col_err:
                         logger.warning(f"Notice migrating {table_name}.{col.name}: {col_err}")
+
+            # On PostgreSQL, drop NOT NULL on legacy/extra DB columns not in the model
+            # (or columns that are nullable=True in the model) so INSERTs never fail with NotNullViolation.
+            if engine.dialect.name == "postgresql":
+                model_col_map = {col.name: col for col in table_obj.columns}
+                for col_info in db_col_infos:
+                    col_name = col_info["name"]
+                    if col_name == "id":
+                        continue
+                    is_not_null_in_db = not col_info.get("nullable", True)
+                    if not is_not_null_in_db:
+                        continue
+                    model_col = model_col_map.get(col_name)
+                    if model_col is None or model_col.nullable:
+                        try:
+                            stmt = f"ALTER TABLE {table_name} ALTER COLUMN {col_name} DROP NOT NULL"
+                            with engine.begin() as conn:
+                                conn.execute(text(stmt))
+                            logger.info(f"Dropped NOT NULL on legacy/nullable column '{col_name}' in {table_name}.")
+                        except Exception as nn_err:
+                            logger.warning(f"Notice dropping NOT NULL on {table_name}.{col_name}: {nn_err}")
     except Exception as e:
         logger.warning(f"Schema column migration notice: {str(e)}")
 
