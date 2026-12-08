@@ -38,6 +38,7 @@ def _ensure_all_schema_columns():
         inspector = inspect(engine)
         table_names = inspector.get_table_names()
         is_pg = engine.dialect.name == "postgresql"
+        ts_def = "TIMESTAMPTZ DEFAULT NOW()" if is_pg else "TIMESTAMP"
 
         schema_migrations = {
             "study_plans": [
@@ -49,6 +50,8 @@ def _ensure_all_schema_columns():
                 ("has_pending_edit", "BOOLEAN NOT NULL DEFAULT FALSE"),
                 ("pending_edit_data", "JSON" if is_pg else "TEXT"),
                 ("generation_source", "VARCHAR(32) NOT NULL DEFAULT 'HYBRID_AI'"),
+                ("created_at", ts_def),
+                ("updated_at", ts_def),
             ],
             "student_profiles": [
                 ("track_type", "VARCHAR(32) NOT NULL DEFAULT 'COURSE'"),
@@ -64,11 +67,15 @@ def _ensure_all_schema_columns():
                 ("course_completion_date", "DATE"),
                 ("class_timetable_note", "TEXT"),
                 ("class_timetable", "JSON" if is_pg else "TEXT"),
+                ("created_at", ts_def),
+                ("updated_at", ts_def),
             ],
             "users": [
                 ("is_suspended", "BOOLEAN NOT NULL DEFAULT FALSE"),
                 ("is_active", "BOOLEAN NOT NULL DEFAULT TRUE"),
                 ("assigned_student_ids", "JSON" if is_pg else "TEXT"),
+                ("created_at", ts_def),
+                ("updated_at", ts_def),
             ],
             "enrollments": [
                 ("access_type", "VARCHAR(16) NOT NULL DEFAULT 'FULL'"),
@@ -77,12 +84,16 @@ def _ensure_all_schema_columns():
                 ("payment_reference", "VARCHAR(128)"),
                 ("notes", "TEXT"),
                 ("status", "VARCHAR(32) NOT NULL DEFAULT 'PENDING'"),
+                ("created_at", ts_def),
+                ("updated_at", ts_def),
             ],
             "attendances": [
                 ("study_task_id", "VARCHAR(36)"),
                 ("remarks", "TEXT"),
                 ("marked_by", "VARCHAR(36)"),
                 ("status", "VARCHAR(16) NOT NULL DEFAULT 'PRESENT'"),
+                ("created_at", ts_def),
+                ("updated_at", ts_def),
             ],
             "courses": [
                 ("prerequisites", "JSON" if is_pg else "TEXT"),
@@ -104,6 +115,8 @@ def _ensure_all_schema_columns():
                 ("ai_blueprint", "TEXT"),
                 ("target_timeline", "VARCHAR(128)"),
                 ("priority", "VARCHAR(32) DEFAULT 'NORMAL'"),
+                ("created_at", ts_def),
+                ("updated_at", ts_def),
             ],
             "profile_session_attendances": [
                 ("status", "VARCHAR(16) NOT NULL DEFAULT 'PRESENT'"),
@@ -115,6 +128,8 @@ def _ensure_all_schema_columns():
                 ("document_type", "VARCHAR(64)"),
                 ("document_size_bytes", "INTEGER"),
                 ("attachments", "TEXT"),
+                ("created_at", ts_def),
+                ("updated_at", ts_def),
             ],
         }
 
