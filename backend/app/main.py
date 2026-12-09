@@ -207,6 +207,7 @@ def _ensure_all_schema_columns():
 
 def _migrate_public_to_planner_schema():
     """One-time non-destructive copy of existing Planner rows from public.* into isolated schema.* (never modifies public.*)."""
+    import json
     try:
         if engine.dialect.name != "postgresql":
             return
@@ -217,6 +218,16 @@ def _migrate_public_to_planner_schema():
         inspector = inspect(engine)
         public_tables = set(inspector.get_table_names(schema="public"))
         target_tables = set(inspector.get_table_names(schema=target_schema))
+
+        valid_user_ids = set()
+        super_admin_id = None
+        if "users" in target_tables:
+            with engine.connect() as conn:
+                u_rows = conn.execute(text(f"SELECT id, email FROM {target_schema}.users")).fetchall()
+                valid_user_ids = {r[0] for r in u_rows}
+                for uid, uemail in u_rows:
+                    if uemail == "ankitk629990@gmail.com":
+                        super_admin_id = uid
 
         for table_obj in Base.metadata.sorted_tables:
             table_name = table_obj.name
@@ -234,14 +245,63 @@ def _migrate_public_to_planner_schema():
                     continue
 
                 cols_csv = ", ".join(common_cols)
-                with engine.begin() as conn:
-                    conn.execute(
-                        text(
-                            f"INSERT INTO {target_schema}.{table_name} ({cols_csv}) "
-                            f"SELECT {cols_csv} FROM public.{table_name} ON CONFLICT DO NOTHING"
+                try:
+                    with engine.begin() as conn:
+                        conn.execute(
+                            text(
+                                f"INSERT INTO {target_schema}.{table_name} ({cols_csv}) "
+                                f"SELECT {cols_csv} FROM public.{table_name} ON CONFLICT DO NOTHING"
+                            )
                         )
+                    logger.info(f"Copied existing rows from public.{table_name} to {target_schema}.{table_name}.")
+                except Exception:
+                    # Fallback to row-by-row copy so a single orphaned/dangling FK row never blocks valid rows
+                    if "users" in target_tables and not valid_user_ids:
+                        with engine.connect() as conn:
+                            u_rows = conn.execute(text(f"SELECT id, email FROM {target_schema}.users")).fetchall()
+                            valid_user_ids = {r[0] for r in u_rows}
+                            for uid, uemail in u_rows:
+                                if uemail == "ankitk629990@gmail.com":
+                                    super_admin_id = uid
+
+                    nullable_user_fks = {
+                        col.name
+                        for col in table_obj.columns
+                        if col.nullable and col.name in ("marked_by", "reviewed_by", "approved_by", "actor_id", "user_id")
+                    }
+                    params_csv = ", ".join(f":{c}" for c in common_cols)
+                    insert_sql = text(
+                        f"INSERT INTO {target_schema}.{table_name} ({cols_csv}) "
+                        f"VALUES ({params_csv}) ON CONFLICT DO NOTHING"
                     )
-                logger.info(f"Copied existing rows from public.{table_name} to {target_schema}.{table_name}.")
+                    with engine.connect() as conn:
+                        rows = conn.execute(text(f"SELECT {cols_csv} FROM public.{table_name}")).mappings().all()
+
+                    copied = 0
+                    for r in rows:
+                        row_dict = dict(r)
+                        for fk_col in nullable_user_fks:
+                            val = row_dict.get(fk_col)
+                            if val and valid_user_ids and val not in valid_user_ids:
+                                row_dict[fk_col] = super_admin_id if val == "36fc0c03-b2cb-46d2-962a-a6fb253cd637" else None
+                        for k, v in list(row_dict.items()):
+                            if isinstance(v, (dict, list)):
+                                row_dict[k] = json.dumps(v)
+                        try:
+                            with engine.begin() as conn:
+                                conn.execute(insert_sql, row_dict)
+                            copied += 1
+                        except Exception as row_err:
+                            logger.warning(f"Skipped orphaned row in {table_name}: {row_err}")
+                    logger.info(f"Row-by-row copied {copied}/{len(rows)} rows from public.{table_name} to {target_schema}.{table_name}.")
+
+                if table_name == "users" and "users" in target_tables:
+                    with engine.connect() as conn:
+                        u_rows = conn.execute(text(f"SELECT id, email FROM {target_schema}.users")).fetchall()
+                        valid_user_ids = {r[0] for r in u_rows}
+                        for uid, uemail in u_rows:
+                            if uemail == "ankitk629990@gmail.com":
+                                super_admin_id = uid
             except Exception as copy_err:
                 logger.warning(f"Notice copying {table_name} to {target_schema}: {copy_err}")
     except Exception as e:
