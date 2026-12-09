@@ -320,6 +320,7 @@ except Exception as e:
 
 def _ensure_initial_data():
     try:
+        from datetime import date
         from app.core.database import SessionLocal
         from app.core.security import get_password_hash
         from app.models.user import User, StudentProfile, UserRole
@@ -329,6 +330,106 @@ def _ensure_initial_data():
 
         db = SessionLocal()
         try:
+            # Recover Aishwarya Sharma's timetable, exam date, completion target, and leave duration if missing
+            aish_profile = db.query(StudentProfile).filter(StudentProfile.id == "aa9f127b-699a-4476-bb26-cfaa58b3e413").first()
+            if aish_profile and aish_profile.tentative_exam_date is None and not aish_profile.class_timetable:
+                aish_profile.tentative_exam_date = date(2027, 1, 29)
+                aish_profile.course_completion_date = date(2027, 1, 16)
+                aish_profile.unavailable_start_date = date(2026, 12, 25)
+                aish_profile.unavailable_end_date = date(2026, 12, 31)
+                aish_profile.class_timetable = [
+                    {
+                        "us_day": "Monday",
+                        "india_day": "Monday",
+                        "availability": "6:30 PM - 2:30 AM",
+                        "sessions": [
+                            {
+                                "us_time": "7:00 AM CST",
+                                "indian_time": "6:30 PM - 7:30 PM",
+                                "topics": "Critical Analysis and Reasoning Skills (CARS)",
+                                "teacher": "",
+                            },
+                            {
+                                "us_time": "11:00 AM CST",
+                                "indian_time": "10:30 PM - 11:30 PM",
+                                "topics": "Chemical and Physical Foundations of Biological Systems (Chem/Phys)//Biological and Biochemical Foundations of Living Systems (Bio/Biochem)",
+                                "teacher": "",
+                            },
+                        ],
+                    },
+                    {
+                        "us_day": "Wednesday",
+                        "india_day": "Wednesday",
+                        "availability": "6:30 PM - 2:30 AM",
+                        "sessions": [
+                            {
+                                "us_time": "7:00 AM CST",
+                                "indian_time": "6:30 PM - 7:30 PM",
+                                "topics": "Critical Analysis and Reasoning Skills (CARS)",
+                                "teacher": "",
+                            },
+                            {
+                                "us_time": "11:00 AM CST",
+                                "indian_time": "10:30 PM - 11:30 PM",
+                                "topics": "Chemical and Physical Foundations of Biological Systems (Chem/Phys)//Biological and Biochemical Foundations of Living Systems (Bio/Biochem)",
+                                "teacher": "",
+                            },
+                        ],
+                    },
+                    {
+                        "us_day": "Friday",
+                        "india_day": "Friday",
+                        "availability": "6:30 PM - 2:30 AM",
+                        "sessions": [
+                            {
+                                "us_time": "7:00 AM CST",
+                                "indian_time": "6:30 PM - 7:30 PM",
+                                "topics": "Critical Analysis and Reasoning Skills (CARS)",
+                                "teacher": "",
+                            },
+                            {
+                                "us_time": "11:00 AM CST",
+                                "indian_time": "10:30 PM - 11:30 PM",
+                                "topics": "Chemical and Physical Foundations of Biological Systems (Chem/Phys)//Biological and Biochemical Foundations of Living Systems (Bio/Biochem)",
+                                "teacher": "",
+                            },
+                        ],
+                    },
+                    {
+                        "us_day": "Saturday",
+                        "india_day": "Saturday",
+                        "availability": "6:30 PM - 2:30 AM",
+                        "sessions": [
+                            {
+                                "us_time": "11:30 AM CST",
+                                "indian_time": "11:00 PM - 12:00 PM",
+                                "topics": "Psychological, Social, and Biological Foundations of Behavior (Psych/Soc)",
+                                "teacher": "",
+                            },
+                        ],
+                    },
+                    {
+                        "us_day": "Sunday",
+                        "india_day": "Sunday",
+                        "availability": "6:30 PM - 2:30 AM",
+                        "sessions": [
+                            {
+                                "us_time": "11:00 AM CST",
+                                "indian_time": "10:30 PM - 11:30 PM",
+                                "topics": "Chemical and Physical Foundations of Biological Systems (Chem/Phys)//Biological and Biochemical Foundations of Living Systems (Bio/Biochem)",
+                                "teacher": "",
+                            },
+                            {
+                                "us_time": "12:30 PM CST",
+                                "indian_time": "12:00 AM - 1:00 AM",
+                                "topics": "Psychological, Social, and Biological Foundations of Behavior (Psych/Soc)",
+                                "teacher": "",
+                            },
+                        ],
+                    },
+                ]
+                db.commit()
+                logger.info("Restored Aishwarya Sharma's timetable, dates, and leave duration.")
             admin_email = (settings.ADMIN_EMAIL or "admin@aptech.edu").lower().strip()
             admin_pass = os.getenv("ADMIN_PASSWORD", "AptechAdmin@2026!")
 
