@@ -17,6 +17,7 @@ class Settings(BaseSettings):
         "DATABASE_URL", 
         os.getenv("SUPABASE_DB_URL", f"sqlite:///{DEFAULT_DB_FILE}")
     )
+    DB_SCHEMA: str = os.getenv("DB_SCHEMA", "planner")
     # Supabase
     SUPABASE_URL: Optional[str] = os.getenv("SUPABASE_URL", os.getenv("NEXT_PUBLIC_SUPABASE_URL"))
     SUPABASE_ANON_KEY: Optional[str] = os.getenv("SUPABASE_ANON_KEY", os.getenv("NEXT_PUBLIC_SUPABASE_ANON_KEY"))

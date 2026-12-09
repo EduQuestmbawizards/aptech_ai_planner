@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine
+from sqlalchemy import MetaData, create_engine, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.pool import NullPool
 from app.core.config import settings
@@ -30,7 +30,14 @@ engine = create_engine(db_url, **engine_kwargs)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-Base = declarative_base()
+_pg_schema = settings.DB_SCHEMA.strip() if (not db_url.startswith("sqlite") and settings.DB_SCHEMA) else None
+Base = declarative_base(metadata=MetaData(schema=_pg_schema)) if _pg_schema else declarative_base()
+
+def ensure_db_schema():
+    """Ensure the isolated PostgreSQL schema exists before creating or querying tables."""
+    if _pg_schema and engine.dialect.name == "postgresql":
+        with engine.begin() as conn:
+            conn.execute(text(f"CREATE SCHEMA IF NOT EXISTS {_pg_schema}"))
 
 def get_db():
     db = SessionLocal()

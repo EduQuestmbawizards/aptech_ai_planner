@@ -7,7 +7,7 @@ from pathlib import Path
 backend_dir = Path(__file__).resolve().parent.parent
 sys.path.append(str(backend_dir))
 
-from app.core.database import SessionLocal, Base, engine
+from app.core.database import SessionLocal, Base, engine, ensure_db_schema
 from app.core.security import get_password_hash
 from app.models.user import User, StudentProfile, UserRole
 from app.models.course import Course
@@ -21,9 +21,11 @@ def bootstrap():
 
     # 1. Create tables & apply column migrations
     print("-> Creating database tables...")
+    ensure_db_schema()
     Base.metadata.create_all(bind=engine)
-    from app.main import _ensure_all_schema_columns
+    from app.main import _ensure_all_schema_columns, _migrate_public_to_planner_schema
     _ensure_all_schema_columns()
+    _migrate_public_to_planner_schema()
     print("   Tables and columns verified.")
 
     db = SessionLocal()

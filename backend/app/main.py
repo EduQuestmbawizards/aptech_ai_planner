@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse, FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
 from app.core.config import settings
-from app.core.database import engine, Base
+from app.core.database import engine, Base, ensure_db_schema
 import app.models # registers models
 from app.api.v1 import (
     auth,
@@ -35,9 +35,12 @@ logger = logging.getLogger("aptech_planner")
 
 def _ensure_all_schema_columns():
     try:
-        inspector = inspect(engine)
-        table_names = inspector.get_table_names()
         is_pg = engine.dialect.name == "postgresql"
+        target_schema = settings.DB_SCHEMA.strip() if (is_pg and settings.DB_SCHEMA) else None
+        schema_prefix = f"{target_schema}." if target_schema else ""
+
+        inspector = inspect(engine)
+        table_names = inspector.get_table_names(schema=target_schema)
         ts_def = "TIMESTAMPTZ DEFAULT NOW()" if is_pg else "TIMESTAMP"
 
         schema_migrations = {
@@ -137,29 +140,30 @@ def _ensure_all_schema_columns():
             if table not in table_names:
                 continue
             try:
-                existing_cols = {col["name"] for col in inspector.get_columns(table)}
+                existing_cols = {col["name"] for col in inspector.get_columns(table, schema=target_schema)}
             except Exception as insp_err:
                 logger.warning(f"Failed to inspect columns for table {table}: {insp_err}")
                 continue
 
             for col_name, col_def in cols:
                 if col_name not in existing_cols:
-                    stmt = f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}"
+                    stmt = f"ALTER TABLE {schema_prefix}{table} ADD COLUMN {col_name} {col_def}"
                     try:
                         with engine.begin() as conn:
                             conn.execute(text(stmt))
-                        logger.info(f"Added column '{col_name}' to {table}.")
+                        logger.info(f"Added column '{col_name}' to {schema_prefix}{table}.")
                     except Exception as col_err:
-                        logger.warning(f"Notice migrating {table}.{col_name}: {col_err}")
+                        logger.warning(f"Notice migrating {schema_prefix}{table}.{col_name}: {col_err}")
 
         # Generic pass: ensure every column defined on every SQLAlchemy model exists in DB
         inspector = inspect(engine)
-        table_names = set(inspector.get_table_names())
-        for table_name, table_obj in Base.metadata.tables.items():
+        table_names = set(inspector.get_table_names(schema=target_schema))
+        for table_obj in Base.metadata.tables.values():
+            table_name = table_obj.name
             if table_name not in table_names:
                 continue
             try:
-                db_col_infos = inspector.get_columns(table_name)
+                db_col_infos = inspector.get_columns(table_name, schema=target_schema)
                 existing_cols = {col["name"] for col in db_col_infos}
             except Exception as insp_err:
                 logger.warning(f"Failed to inspect columns for table {table_name}: {insp_err}")
@@ -170,12 +174,12 @@ def _ensure_all_schema_columns():
                     try:
                         col_type = col.type.compile(dialect=engine.dialect)
                         default_clause = " DEFAULT CURRENT_TIMESTAMP" if col.name in ("created_at", "updated_at") else ""
-                        stmt = f"ALTER TABLE {table_name} ADD COLUMN {col.name} {col_type}{default_clause}"
+                        stmt = f"ALTER TABLE {schema_prefix}{table_name} ADD COLUMN {col.name} {col_type}{default_clause}"
                         with engine.begin() as conn:
                             conn.execute(text(stmt))
-                        logger.info(f"Added missing model column '{col.name}' ({col_type}) to {table_name}.")
+                        logger.info(f"Added missing model column '{col.name}' ({col_type}) to {schema_prefix}{table_name}.")
                     except Exception as col_err:
-                        logger.warning(f"Notice migrating {table_name}.{col.name}: {col_err}")
+                        logger.warning(f"Notice migrating {schema_prefix}{table_name}.{col.name}: {col_err}")
 
             # On PostgreSQL, drop NOT NULL on legacy/extra DB columns not in the model
             # (or columns that are nullable=True in the model) so INSERTs never fail with NotNullViolation.
@@ -191,19 +195,65 @@ def _ensure_all_schema_columns():
                     model_col = model_col_map.get(col_name)
                     if model_col is None or model_col.nullable:
                         try:
-                            stmt = f"ALTER TABLE {table_name} ALTER COLUMN {col_name} DROP NOT NULL"
+                            stmt = f"ALTER TABLE {schema_prefix}{table_name} ALTER COLUMN {col_name} DROP NOT NULL"
                             with engine.begin() as conn:
                                 conn.execute(text(stmt))
-                            logger.info(f"Dropped NOT NULL on legacy/nullable column '{col_name}' in {table_name}.")
+                            logger.info(f"Dropped NOT NULL on legacy/nullable column '{col_name}' in {schema_prefix}{table_name}.")
                         except Exception as nn_err:
-                            logger.warning(f"Notice dropping NOT NULL on {table_name}.{col_name}: {nn_err}")
+                            logger.warning(f"Notice dropping NOT NULL on {schema_prefix}{table_name}.{col_name}: {nn_err}")
     except Exception as e:
         logger.warning(f"Schema column migration notice: {str(e)}")
 
+
+def _migrate_public_to_planner_schema():
+    """One-time non-destructive copy of existing Planner rows from public.* into isolated schema.* (never modifies public.*)."""
+    try:
+        if engine.dialect.name != "postgresql":
+            return
+        target_schema = settings.DB_SCHEMA.strip() if settings.DB_SCHEMA else None
+        if not target_schema or target_schema == "public":
+            return
+
+        inspector = inspect(engine)
+        public_tables = set(inspector.get_table_names(schema="public"))
+        target_tables = set(inspector.get_table_names(schema=target_schema))
+
+        for table_obj in Base.metadata.sorted_tables:
+            table_name = table_obj.name
+            if table_name not in public_tables or table_name not in target_tables:
+                continue
+            try:
+                with engine.connect() as conn:
+                    existing_count = conn.execute(text(f"SELECT COUNT(*) FROM {target_schema}.{table_name}")).scalar() or 0
+                if existing_count > 0:
+                    continue
+
+                pub_cols = {c["name"] for c in inspector.get_columns(table_name, schema="public")}
+                common_cols = [col.name for col in table_obj.columns if col.name in pub_cols]
+                if not common_cols:
+                    continue
+
+                cols_csv = ", ".join(common_cols)
+                with engine.begin() as conn:
+                    conn.execute(
+                        text(
+                            f"INSERT INTO {target_schema}.{table_name} ({cols_csv}) "
+                            f"SELECT {cols_csv} FROM public.{table_name} ON CONFLICT DO NOTHING"
+                        )
+                    )
+                logger.info(f"Copied existing rows from public.{table_name} to {target_schema}.{table_name}.")
+            except Exception as copy_err:
+                logger.warning(f"Notice copying {table_name} to {target_schema}: {copy_err}")
+    except Exception as e:
+        logger.warning(f"Schema data copy notice: {str(e)}")
+
+
 # Ensure schema and column updates are applied on import
 try:
+    ensure_db_schema()
     Base.metadata.create_all(bind=engine)
     _ensure_all_schema_columns()
+    _migrate_public_to_planner_schema()
 except Exception as e:
     logger.warning(f"Schema auto-check notice: {str(e)}")
 
